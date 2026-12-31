@@ -271,7 +271,8 @@ input:focus-visible + .gift-ring { outline: 3px solid #fff; outline-offset: 2px;
 .gift-text label { display: block; padding-right: 28px; font-weight: 700; line-height: 1.2; text-wrap: balance; }
 .gift-text p { margin-top: 3px; font-size: 0.9375rem; color: var(--ink-soft); }
 .gift-entry { margin-top: 14px; }
-.gift-given { margin-bottom: 12px; color: var(--sun); font-weight: 700; }
+.gift #gift-change { margin: 2px 0 0 -8px; }
+.gift-lines { color: var(--sun); font-size: 1.1875rem; font-weight: 700; white-space: pre-line; overflow-wrap: anywhere; }
 .gift-entry label { display: block; margin-top: 10px; }
 .gift-keepsake { margin-top: 14px; }
 
@@ -303,7 +304,6 @@ input:focus-visible + .gift-ring { outline: 3px solid #fff; outline-offset: 2px;
 .suitcase { display: block; width: 168px; margin: 28px auto 18px; }
 .loose { margin: 0 0 18px; padding: 14px 18px; border-radius: var(--radius); background: #fff3c9; list-style: none; }
 .loose li + li { margin-top: 8px; }
-.loose .link-btn { margin: 0 0 0 -8px; }
 .summary { margin-bottom: 18px; padding: 20px 22px; border-radius: 16px; background: linear-gradient(var(--sea) 8px, #fff 8px); overflow-wrap: anywhere; }
 .summary dt { margin-top: 10px; font-size: 0.9375rem; color: var(--ink-soft); }
 .summary dd { font-size: 1.125rem; font-weight: 700; white-space: pre-line; }
@@ -354,6 +354,7 @@ input:focus-visible + .gift-ring { outline: 3px solid #fff; outline-offset: 2px;
   .gift-text label { padding: 0; font-size: 1.125rem; }
   .gift-text p { margin-top: 6px; font-size: 1rem; }
   .gift-entry { max-width: 520px; margin: 24px auto 0; text-align: left; }
+  .gift #gift-change { margin: 2px auto 0; }
 }
 @media (max-width: 859px) { .hero:has(h1.long) .postage { display: none; } } /* no room for both */
 @media (max-width: 859px) and (max-height: 600px) {

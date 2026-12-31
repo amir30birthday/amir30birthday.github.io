@@ -210,7 +210,7 @@
       </dl>
       <div class="vibe">
         <h3>Party vibe: vacation</h3>
-        <p>Wear what you love wearing on your holidays, and bring anything that fits the vibe.</p>
+        <p>Wear what you love wearing on your holidays.</p>
       </div>
       <div class="barcode" aria-hidden="true"></div>
     </div>
@@ -231,7 +231,12 @@
   <section class="page container gift" id="page-gift" aria-labelledby="gift-title" hidden>
     <h2 id="gift-title" class="visually-hidden" tabindex="-1">The gifts</h2>
     <p class="gift-message" id="gift-message"></p>
-    <p class="gift-given" id="gift-given" hidden></p>
+    <!-- One gift per guest: once it is confirmed, this takes the place of the cards and the amount. -->
+    <div id="gift-given" hidden>
+      <p class="gift-message" id="gift-in" tabindex="-1">Your gift is in. Thank you!</p>
+      <p class="gift-lines" id="gift-lines"></p>
+      <button type="button" class="link-btn" id="gift-change">Change my gift</button>
+    </div>
 
     <!-- One form, one button: Finish sends the gift and the promise. -->
     <form id="gift-form" novalidate>
@@ -271,6 +276,7 @@
       <div class="finish">
         <p class="form-error" id="finish-error" role="alert"></p>
         <button class="btn btn-sun btn-wide" id="finish">Finish</button>
+        <button type="button" class="link-btn" id="change-cancel" hidden>Never mind</button>
       </div>
     </form>
   </section>
@@ -300,7 +306,7 @@
     </div>
     <div class="vibe vibe-card">
       <h3>Party vibe: vacation</h3>
-      <p>Wear what you love wearing on your holidays, and bring anything that fits the vibe.</p>
+      <p>Wear what you love wearing on your holidays.</p>
     </div>
   </section>
 </main>
