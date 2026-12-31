@@ -41,7 +41,7 @@
   <nav aria-label="Pages">
     <a href="#invitation" data-nav="invitation">Invitation</a>
     <a href="#rsvp" data-nav="rsvp" id="nav-rsvp">RSVP</a>
-    <a href="#gift" data-nav="gift" id="nav-gift">Gifts<span id="nav-lock" hidden><svg aria-hidden="true"><use href="#lock"/></svg><span class="visually-hidden"> (locked)</span></span></a>
+    <a href="#gift" data-nav="gift" id="nav-gift">Gifts<span id="nav-lock" hidden><svg aria-hidden="true"><use href="#lock"/></svg><span class="visually-hidden"> (locked)</span></span><span id="nav-todo" hidden><span class="visually-hidden"> (not done yet)</span></span></a>
   </nav>
 </header>
 
@@ -63,12 +63,12 @@
   <div class="container narrow" id="promise-unsent" role="alert" hidden>
     <div class="notice notice-error">
       <p>Your promise isn't confirmed. Please send it again.</p>
-      <a href="#gift" class="btn btn-dark btn-small" id="promise-unsent-back">Back to my promise</a>
+      <a href="#gift" class="btn btn-dark btn-small">Back to my promise</a>
     </div>
   </div>
   <div class="container narrow" id="gift-unsent" role="alert" hidden>
     <div class="notice notice-error">
-      <p>Your gift isn't confirmed. Please add it again; it will only count once.</p>
+      <p>Your gift isn't confirmed. Please send it again; it will only count once.</p>
       <a href="#gift" class="btn btn-dark btn-small">Back to my gift</a>
     </div>
   </div>
@@ -164,8 +164,8 @@
         <label for="plus-one-name">Your +1's name</label>
         <input id="plus-one-name" name="plusOneName" autocomplete="off" autocapitalize="words" maxlength="100" required>
       </div>
-      <div class="form-input-group">
-        <label for="note">Note <span class="optional">(optional)</span></label>
+      <div class="form-input-group" id="note-group">
+        <label for="note">Note</label>
         <textarea id="note" name="note" rows="1" maxlength="500" placeholder="Allergies, song requests"></textarea>
       </div>
       <p class="form-error" id="rsvp-error" role="alert"></p>
@@ -176,7 +176,6 @@
     <div id="declined" hidden>
       <p class="lead">Thanks for letting me know. You'll be missed!</p>
       <button type="button" class="btn btn-accent btn-wide" id="rsvp-edit">Plans changed? Update your RSVP</button>
-      <div id="promise-after-no"></div>
       <a class="link-btn" href="#invitation">Back to the invitation</a>
     </div>
   </section>
@@ -184,9 +183,14 @@
   <section class="page container narrow" id="page-details" aria-labelledby="details-title" hidden>
     <h2 id="details-title" tabindex="-1">You're on the list</h2>
     <p class="lead" id="details-lead"></p>
+    <div class="next-step" id="next-step">
+      <p id="progress"></p>
+      <div class="steps" aria-hidden="true"><span></span><span></span></div>
+      <a class="btn btn-accent btn-wide" id="to-gift" href="#gift">Continue to the gift</a>
+    </div>
     <div class="pass">
       <p class="pass-head"><svg aria-hidden="true"><use href="#plane"/></svg>Boarding pass</p>
-      <svg class="stamp" viewBox="0 0 148 92" aria-hidden="true">
+      <svg class="stamp" id="stamp" viewBox="0 0 148 92" aria-hidden="true">
         <g fill="none" stroke="currentColor"><rect x="3" y="3" width="142" height="86" rx="14" stroke-width="4" fill="#fff"/><rect x="10" y="10" width="128" height="72" rx="9" stroke-width="1.8"/>
         <path stroke-width="2.5" d="M22 31q5-5 10 0t10 0 10 0M96 31q5-5 10 0t10 0 10 0"/></g>
         <use href="#plane" x="62" y="17" width="24" height="24" fill="currentColor"/>
@@ -202,10 +206,12 @@
         <dd id="detail-address"></dd>
       </div>
       </dl>
+      <div class="vibe">
+        <h3>Party vibe: vacation</h3>
+        <p>Wear what you love wearing on your holidays, and bring anything that fits the vibe.</p>
+      </div>
       <div class="barcode" aria-hidden="true"></div>
     </div>
-    <a class="btn btn-accent btn-wide" id="to-gift" href="#gift">See the gifts (optional)</a>
-    <a class="link-btn" id="skip-gifts" href="#done">Skip the gifts</a>
     <a class="link-btn" id="change-rsvp" href="#rsvp">Change my RSVP</a>
 
     <p class="directions-note" id="directions-loading" hidden>Getting the directions&hellip;</p>
@@ -223,67 +229,48 @@
   <section class="page container gift" id="page-gift" aria-labelledby="gift-title" hidden>
     <h2 id="gift-title" class="visually-hidden" tabindex="-1">The gifts</h2>
     <p class="gift-message" id="gift-message"></p>
-    <p class="small" id="gift-optional">Gifts are optional.</p>
+    <p class="gift-given" id="gift-given" hidden></p>
 
+    <!-- One form, one button: Finish sends the gift and the promise. -->
     <form id="gift-form" novalidate>
+      <p class="form-error" id="pick-error" role="alert"></p>
       <!-- The gifts come from the private script after a yes. Nothing about them belongs in this file.
            Their photos are files in this folder, named after the gift's id in Code.gs. To swap one, replace the file. -->
       <fieldset class="gift-cards" id="gift-cards">
         <legend class="visually-hidden">Pick a gift</legend>
       </fieldset>
 
-      <p class="gift-thanks" id="gift-thanks" tabindex="-1"></p>
-
-      <div class="gift-entry" id="gift-open" hidden>
+      <div class="gift-entry" id="gift-entry">
         <p>1. Send an Interac <span class="nowrap">e-Transfer</span> to:</p>
         <div class="copy-row">
           <strong id="etransfer"></strong>
           <button type="button" class="btn btn-small btn-outline" id="copy" hidden>Copy</button>
         </div>
-        <label for="amount">2. Tell me how much you sent (<span id="picked"></span>):</label>
+        <label for="amount">2. Tell me how much you sent<span id="picked"></span>:</label>
         <div class="amount-row">
           <div class="amount">
             <span aria-hidden="true">$</span>
             <input id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0">
           </div>
-          <button class="btn btn-sun" id="gift-submit">Add it</button>
         </div>
         <p class="form-error" id="gift-error" role="alert"></p>
         <p class="small">Only I can see who gave what, and how much.</p>
       </div>
-    </form>
 
-    <p class="gift-keepsake" id="gift-keepsake"></p>
+      <p class="gift-keepsake" id="gift-keepsake"></p>
 
-    <!-- An optional promise. Not a gift and not about money, so it stands apart. After a no it moves to the RSVP page. -->
-    <div id="promise-after-gifts">
-    <section class="promise" id="promise" aria-label="An optional promise" hidden>
-      <button type="button" class="btn btn-outline" id="promise-open">Make it more special</button>
-      <p class="small" id="promise-optional">Optional, and separate from the gifts.</p>
-      <form class="promise-card" id="promise-form" novalidate hidden>
+      <section class="promise" aria-labelledby="promise-title">
+        <h3 id="promise-title">Make it more special</h3>
         <label for="promise-input">Promise me one experience this year. Something personal that you'd like to share with me.</label>
-        <textarea id="promise-input" rows="3" maxlength="300" placeholder="I'll cook you my family's traditional dish" aria-describedby="promise-hint promise-private"></textarea>
-        <p id="promise-hint">Or: I'll show you my favourite cozy spot.</p>
-        <p class="form-error" id="promise-error" role="alert"></p>
-        <div class="promise-buttons">
-          <button class="btn btn-accent" id="promise-submit">Send</button>
-          <button type="button" class="link-btn" id="promise-cancel">Cancel</button>
-        </div>
-        <p class="small" id="promise-private">Optional. Only I can see this.</p>
-      </form>
-      <div class="promise-card" id="promise-done" tabindex="-1" hidden>
-        <p>Thank you! You promised:</p>
-        <p class="promise-text" id="promise-text"></p>
-        <p class="small">Only I can see this.</p>
-        <button type="button" class="link-btn" id="promise-change">Change it</button>
-      </div>
-    </section>
-    </div>
+        <textarea id="promise-input" rows="3" maxlength="300" placeholder="I'll cook you my family's traditional dish" aria-describedby="promise-hint"></textarea>
+        <p class="small" id="promise-hint">Or: I'll show you my favourite cozy spot. Only I can see this.</p>
+      </section>
 
-    <div class="finish">
-      <a href="#done" class="btn btn-sun btn-wide" id="finish">Finish</a>
-      <p class="small">Anything already confirmed is saved.</p>
-    </div>
+      <div class="finish">
+        <p class="form-error" id="finish-error" role="alert"></p>
+        <button class="btn btn-sun btn-wide" id="finish">Finish</button>
+      </div>
+    </form>
   </section>
 
   <!-- The gifts page before a yes. -->
@@ -293,24 +280,25 @@
       <rect x="10" y="30" width="140" height="90" rx="14" fill="#ff6f52"/><path fill="#e2492f" d="M34 30h12v90H34zM114 30h12v90h-12z"/>
       <circle cx="80" cy="76" r="27" fill="#fff"/><g color="#12324a"><use href="#lock" x="64" y="59" width="32" height="32"/></g>
     </svg>
-    <h2 id="locked-title" tabindex="-1">Gifts come next, if you like</h2>
-    <p class="lead">They're optional. RSVP yes to see them.</p>
+    <h2 id="locked-title" tabindex="-1">Gifts come next</h2>
+    <p class="lead">RSVP yes to see them.</p>
     <a href="#rsvp" class="btn btn-accent btn-wide" id="locked-rsvp">Go to the RSVP</a>
   </section>
 
-  <!-- The end. It sends nothing: every form already saved by itself. -->
+  <!-- The end. It sends nothing, it only shows where things stand. -->
   <section class="page container narrow" id="page-done" aria-labelledby="done-title" hidden>
     <h2 id="done-title" tabindex="-1">You're all set!</h2>
     <p class="lead" id="done-lead"></p>
     <ul class="loose" id="done-loose" aria-live="polite" hidden></ul>
-    <div id="done-ask" hidden>
-      <a href="#gift" class="btn btn-accent btn-wide" id="done-back">Go back</a>
-      <button type="button" class="link-btn" id="done-anyway">Finish anyway</button>
-    </div>
+    <a href="#gift" class="btn btn-accent btn-wide" id="done-back" hidden>Back to the gifts</a>
     <div id="done-end">
       <dl class="summary" id="done-summary"></dl>
       <a href="#details" class="btn btn-accent btn-wide">See the details</a>
       <a href="#gift" class="link-btn">Back to the gifts</a>
+    </div>
+    <div class="vibe vibe-card">
+      <h3>Party vibe: vacation</h3>
+      <p>Wear what you love wearing on your holidays, and bring anything that fits the vibe.</p>
     </div>
   </section>
 </main>

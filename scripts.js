@@ -62,11 +62,9 @@
   var shown = '';
   var partyName = '';
   var infoFailed = false;
-  var promising = false; // the promise form is open
   var sendingPromise = false;
   var sendingRsvp = false;
-  var finished = false; // chose "Finish anyway"
-  var sendingGift = false; // the pick stays put meanwhile, so a failure is always about the gift on screen
+  var sendingGift = false;
   var unsent = { rsvp: false, gift: false, promise: false }; // sent, but not confirmed; every other page says so
 
   var PAGES = {
@@ -76,7 +74,7 @@
     details: { focus: 'details-title', title: 'Details', colour: '#dcf4f2' },
     gift: { focus: 'gift-title', title: 'The gifts', colour: '#0b6272' },
     locked: { focus: 'locked-title', title: 'The gifts', colour: '#dcf4f2' },
-    done: { focus: 'done-title', title: 'All set', colour: '#dcf4f2' },
+    done: { focus: 'done-title', title: 'Summary', colour: '#dcf4f2' },
   };
 
   function wanted() {
@@ -93,7 +91,6 @@
     var page = waiting && want !== 'invitation' ? 'wait' : want === 'gift' && guest !== 'yes' ? 'locked' : want;
     var before = shown;
     shown = page;
-    if (before !== page) finished = false;
     if (page === 'rsvp' && before !== 'rsvp') openForm();
 
     Object.keys(PAGES).forEach(function (name) { $('page-' + name).hidden = name !== page; });
@@ -114,6 +111,7 @@
     $('wait-title').textContent = guest === 'error' ? 'Hmm, no answer' : 'Finding your RSVP\u2026';
     $('wait-error').hidden = guest !== 'error';
     $('nav-lock').hidden = guest !== 'none' && guest !== 'no' && !unlocking;
+    $('nav-todo').hidden = guest !== 'yes' || hasGiven() || unlocking;
     // One message at a time: these pages already show their own.
     $('load-error').hidden = !infoFailed || (guest === 'error' && page !== 'invitation');
 
@@ -121,9 +119,7 @@
     var declined = guest === 'no' && !editing;
     // The last page lists what isn't confirmed itself.
     $('gift-unsent').hidden = !unsent.gift || page === 'gift' || page === 'done' || guest !== 'yes';
-    $('promise-unsent').hidden = !unsent.promise || page === 'gift' || page === 'done' || (page === 'rsvp' && declined)
-      || (guest !== 'yes' && guest !== 'no');
-    $('promise-unsent-back').hash = guest === 'no' ? 'rsvp' : 'gift';
+    $('promise-unsent').hidden = !unsent.promise || page === 'gift' || page === 'done' || guest !== 'yes';
 
     $('declined').hidden = !declined;
     $('rsvp-form').hidden = declined;
@@ -131,10 +127,13 @@
     $('rsvp-title').textContent = declined ? 'Next time!' : 'Are you coming?';
     $('rsvp-cancel').hidden = !saved;
 
-    document.querySelectorAll('input[name="gift"]').forEach(function (input) { input.disabled = sendingGift; });
-    $('gift-open').hidden = guest !== 'yes' || !picked();
+    // What is on its way stays put, so a failure is always about what is on screen.
+    var sending = sendingGift || sendingPromise;
+    document.querySelectorAll('input[name="gift"]').forEach(function (input) { input.disabled = sending; });
+    $('amount').readOnly = $('promise-input').readOnly = sending;
 
-    showPromise();
+    showProgress();
+    fillPromise();
     showDone();
     if (page === 'details') loadDirections();
     if (before !== page) leavePhoto();
@@ -229,10 +228,10 @@
     keptPick = data ? '' : pick;
     $('gift-message').textContent = data ? data.message : '';
     $('gift-keepsake').textContent = data ? data.keepsake : '';
-    if (!data) $('gift-thanks').textContent = '';
     document.querySelectorAll('.gift-card').forEach(function (card) { card.remove(); });
     gifts.forEach(function (gift) { $('gift-cards').appendChild(giftCard(gift)); });
     if (pick && $('gift-' + pick)) $('gift-' + pick).checked = true;
+    if (data) restorePending();
     showPick();
   }
 
@@ -277,16 +276,13 @@
   }
 
   function showPick() {
-    var gift = picked();
-    $('gift-open').hidden = guest !== 'yes' || !gift;
-    $('picked').textContent = gift ? giftName(gift) : '';
+    $('picked').textContent = picked() ? ' (' + giftName(picked()) + ')' : '';
   }
 
   $('gift-cards').addEventListener('change', function () {
-    $('gift-thanks').textContent = '';
-    $('gift-error').textContent = '';
+    $('pick-error').textContent = '';
     showPick();
-    $('gift-open').scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    $('gift-entry').scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   });
 
   function money(n) {
@@ -576,12 +572,13 @@
     askPlusOne();
   }
 
-  /** The name is only asked, kept and sent with "Yes, with a +1". */
+  /** The +1's name is only asked, kept and sent with "Yes, with a +1". A note makes no sense with a no: it is hidden, not lost. */
   function askPlusOne() {
     var choice = chosen();
     var bringing = !!choice && choice.plusOne === 'yes';
     $('plus-one-group').hidden = !bringing;
     if (!bringing) $('plus-one-name').value = '';
+    $('note-group').hidden = !!choice && choice.response === 'no';
   }
   form.querySelector('.choices').addEventListener('change', askPlusOne);
 
@@ -602,7 +599,8 @@
     $('first-name').value = saved.firstName;
     $('last-name').value = saved.lastName;
     $('plus-one-name').value = saved.plusOneName;
-    $('note').value = saved.note;
+    // A no is saved without a note, so what was typed before it stays for a change of mind.
+    if (saved.note || saved.response === 'yes') $('note').value = saved.note;
   }
 
   /** Runs one request at a time and shows it on the button. */
@@ -633,7 +631,8 @@
       return call({
         action: 'rsvp', token: store.get('token') || '', requestId: store.get('request'),
         firstName: $('first-name').value, lastName: $('last-name').value,
-        response: choice.response, plusOne: choice.plusOne, plusOneName: $('plus-one-name').value, note: $('note').value,
+        response: choice.response, plusOne: choice.plusOne, plusOneName: $('plus-one-name').value,
+        note: choice.response === 'no' ? '' : $('note').value,
       }).then(function (data) {
         sendingRsvp = false; // before the page is drawn again
         store.set('token', data.token);
@@ -696,7 +695,7 @@
     });
   });
 
-  // ---- Gift ----
+  // ---- Gift and promise: one form, one button ----
 
   // Gifts sent but not confirmed yet: { 'bike:4000': request id }, by gift and cents. Kept across reloads, so sending the
   // same one again reuses the id and cannot count twice. Once confirmed, the next one like it is a new gift.
@@ -719,74 +718,145 @@
   function givenGifts() {
     try { return JSON.parse(store.get('given')) || []; } catch (e) { return []; }
   }
+  /** The gift step is done once the Sheet confirmed a gift from this device. The script doesn't say who gave. */
+  function hasGiven() { return givenGifts().length > 0; }
+  function givenLines() {
+    return givenGifts().map(function (g) { return giftName(g.gift) + ': ' + money(g.cents / 100); });
+  }
+
+  function showProgress() {
+    var done = hasGiven();
+    $('progress').textContent = done ? 'Both steps done.' : 'Step 1 of 2 done. Next: your gift.';
+    $('next-step').classList.toggle('complete', done);
+    $('to-gift').textContent = done ? 'Back to the gifts' : 'Continue to the gift';
+    if (done) $('stamp').removeAttribute('hidden'); else $('stamp').setAttribute('hidden', '');
+    $('gift-given').hidden = !done || guest !== 'yes';
+    $('gift-given').textContent = done && guest === 'yes' ? 'Thank you! ' + givenLines().join(', ') + ' is in. To add another gift, pick again.' : '';
+  }
+
+  var GIFT_AGAIN = "Your gift isn't confirmed yet. Press Finish to send it again. It only counts once.";
+
+  /** After a reload, a first gift that was never confirmed is filled in again, ready to resend. */
+  function restorePending() {
+    var key = Object.keys(pendingGifts())[0];
+    if (!key || hasGiven() || picked() || $('amount').value) return;
+    var parts = key.split(':');
+    if (!$('gift-' + parts[0])) return;
+    $('gift-' + parts[0]).checked = true;
+    $('amount').value = String(parts[1] / 100);
+    $('finish-error').textContent = GIFT_AGAIN;
+  }
+
+  /** The saved promise goes in the box, unless the guest has typed something else. */
+  var promiseFilled = '';
+  function fillPromise() {
+    var input = $('promise-input');
+    if (guest === 'yes' && input.value === promiseFilled) input.value = promiseFilled = saved.promise || '';
+  }
+
+  /** Resolves once the Sheet confirmed the gift. */
+  function sendGift(gift, amount) {
+    var key = giftKey(gift, amount);
+    var id = pendingGifts()[key];
+    var fresh = !id;
+    id = id || newId();
+    setPending(key, id);
+    return call({ action: 'gift', token: store.get('token'), gift: gift, amount: amount, requestId: id }).then(function () {
+      setPending(key, null);
+      store.set('given', JSON.stringify(givenGifts().concat({ id: id, gift: gift, cents: Math.round(Number(amount) * 100) })));
+      // Ready for another one.
+      if (picked()) $('gift-' + gift).checked = false;
+      keptPick = '';
+      $('amount').value = '';
+      showPick();
+    }, function (err) {
+      // Refused the first time it was sent, so it can't have been saved: nothing is left to confirm.
+      if (fresh && err.code && err.code !== 'server') setPending(key, null);
+      throw err;
+    });
+  }
+
+  function savePromise(promise) {
+    return call({ action: 'promise', token: store.get('token'), promise: promise }).then(function (data) {
+      if (saved) saved.promise = data.promise;
+      $('promise-input').value = promiseFilled = data.promise;
+    });
+  }
 
   $('gift-form').addEventListener('submit', function (e) {
     e.preventDefault();
-    var error = $('gift-error');
-    var gift = picked();
-    var typed = $('amount').value;
+    if ($('finish').disabled) return;
+    ['pick-error', 'gift-error', 'finish-error'].forEach(function (id) { $(id).textContent = ''; });
+    var typed = $('amount').value.trim();
     var amount = plainAmount(typed);
-    if (!gift) return;
-    error.textContent = '';
-    $('gift-thanks').textContent = '';
-    if (!/^\d+(\.\d{1,2})?$/.test(amount) || !(Number(amount) > 0)) {
-      error.textContent = 'Enter an amount above 0, like 25 or 25.50.';
+    var gift = picked();
+    if (!typed && hasGiven()) {
+      // No new gift this time. A card may have been tapped by accident, and a radio button can't be untapped.
+      if (gift) $('gift-' + gift).checked = false;
+      gift = '';
+      showPick();
+    } else if (!gift) {
+      $('pick-error').textContent = 'Please pick a gift.';
+      return document.querySelector('input[name="gift"]').focus();
+    } else if (!/^\d+(\.\d{1,2})?$/.test(amount) || !(Number(amount) > 0)) {
+      $('gift-error').textContent = 'Please enter the amount you sent, like 25 or 25.50.';
       return $('amount').focus();
     }
-    submitting($('gift-submit'), 'Adding\u2026', function () {
+    var promise = $('promise-input').value.trim();
+    // Sent again when unsure, even if it is back to the old text: the Sheet may have the other one.
+    var send = !!promise && (promise !== saved.promise || unsent.promise);
+    var check = !promise && unsent.promise; // emptied after a lost reply: see what the Sheet has
+    var giftError, promiseError;
+
+    submitting($('finish'), 'Sending\u2026', function () {
       unsent.gift = false;
-      sendingGift = true;
+      if (send) unsent.promise = false;
+      sendingGift = !!gift;
+      sendingPromise = send;
       render();
-      var key = giftKey(gift, amount);
-      var id = pendingGifts()[key];
-      var fresh = !id;
-      id = id || newId();
-      setPending(key, id);
-      return call({ action: 'gift', token: store.get('token'), gift: gift, amount: amount, requestId: id })
-        .then(function (data) {
-          setPending(key, null);
-          store.set('given', JSON.stringify(givenGifts().concat({ id: id, gift: gift, cents: Math.round(Number(amount) * 100) })));
-          if (guest === 'yes') $('gift-thanks').textContent = data.repeat
-            ? 'Thank you! ' + data.gift + ': your ' + money(Number(amount)) + ' was already counted. Sent another one? Pick it and add it again.'
-            : 'Thank you! ' + data.gift + ': ' + money(Number(amount)) + ' is in. Want to give more? Just pick again.';
-          // Ready for another one, unless the guest has already started on it.
-          if ((picked() || keptPick) === gift && $('amount').value === typed) {
-            if (picked()) $('gift-' + gift).checked = false;
-            keptPick = '';
-            $('amount').value = '';
-            showPick();
-          }
-          celebrate(gift);
-        })
-        .catch(function (err) {
-          // Refused the first time it was sent, so it can't have been saved: nothing is left to confirm.
-          if (fresh && err.code && err.code !== 'server') setPending(key, null);
-          if (err.code === 'unknown_guest' || err.code === 'declined') {
-            return loadDetails(GONE).then(function () {
-              if (guest === 'none' || guest === 'no') location.hash = 'rsvp';
-            });
-          }
-          var unsure = !err.code || err.code === 'server';
-          error.textContent = err.message + (unsure
-            ? ' Your gift may have been saved. Adding the same amount again is safe: it will only count once.' : '');
-          // A refused amount or gift was never sent on its way, so there is nothing to confirm.
-          if (err.code !== 'bad_amount' && err.code !== 'bad_gift') notConfirmed('gift');
-        })
-        .finally(function () { sendingGift = false; render(); });
+      return (gift ? sendGift(gift, amount) : Promise.resolve()).catch(function (err) { giftError = err; }).then(function () {
+        sendingGift = false;
+        render();
+        // The guest has something to put right first.
+        if (giftError && ['unknown_guest', 'declined', 'bad_amount', 'bad_gift'].indexOf(giftError.code) !== -1) return;
+        if (send) return savePromise(promise).catch(function (err) { promiseError = err; });
+        if (check) return loadDetails('', true).then(function () { unsent.promise = false; });
+      }).then(function () {
+        sendingPromise = false;
+        return finishUp(gift, send, giftError, promiseError);
+      });
     });
   });
 
-  /** The picked gift hops, confetti flies, and the thank-you comes into view. */
-  function celebrate(gift) {
-    if (!$('gift-' + gift)) return;
-    var photo = $('gift-' + gift).parentNode.querySelector('.gift-photo');
-    photo.classList.remove('hop');
-    void photo.offsetWidth; // restarts the animation for a second gift
-    photo.classList.add('hop');
-    confetti();
-    if (shown !== 'gift') return;
-    $('gift-thanks').focus({ preventScroll: true }); // reads it out, and closes the phone keyboard
-    $('gift-thanks').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  /** On to the summary when everything is confirmed. Otherwise the guest stays, and hears which part isn't. */
+  function finishUp(gift, sentPromise, giftError, promiseError) {
+    var code = (giftError && giftError.code) || (promiseError && promiseError.code);
+    if (code === 'unknown_guest' || code === 'declined') {
+      return loadDetails(GONE).then(function () { // what they typed stays, for after the new RSVP
+        if (guest === 'none' || guest === 'no') location.hash = 'rsvp';
+      });
+    }
+    if (code === 'bad_amount' || code === 'bad_gift') {
+      $('gift-error').textContent = giftError.message;
+      render();
+      $('amount').focus(); // does nothing when the guest is on another page
+      return;
+    }
+    if (!giftError && !promiseError) {
+      if (guest === 'yes' && !$('promise-input').value.trim()) $('promise-input').value = promiseFilled; // a saved one can be changed, not removed
+      render();
+      if (wanted() === 'gift' && guest === 'yes') location.hash = 'done';
+      if (gift) confetti();
+      return;
+    }
+    $('finish-error').textContent = (giftError && promiseError
+      ? "Your gift and your promise aren't confirmed yet. Press Finish to send them again. The gift only counts once."
+      : giftError ? (sentPromise ? 'Your promise is saved. ' : '') + GIFT_AGAIN
+        : (gift ? 'Your gift is in. ' : '') + "Your promise isn't confirmed yet. Press Finish to send it again.")
+      + ' ' + (giftError || promiseError).message;
+    if (giftError) notConfirmed('gift');
+    if (promiseError) notConfirmed('promise');
+    if (shown === 'gift') $('finish-error').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
   }
 
   $('copy').addEventListener('click', function () {
@@ -796,100 +866,21 @@
     }).catch(function () { getSelection().selectAllChildren($('etransfer')); });
   });
 
-  // ---- Promise ----
-
-  /** Anyone who has answered can make one: after a yes under the gifts, after a no on the "Next time!" page. */
-  function showPromise() {
-    var answered = !!saved && (guest === 'yes' || guest === 'no');
-    var promise = (answered && saved.promise) || '';
-    var place = $(guest === 'no' ? 'promise-after-no' : 'promise-after-gifts');
-    if (answered && $('promise').parentNode !== place) place.appendChild($('promise'));
-    $('promise').hidden = !answered;
-    $('promise-optional').textContent = guest === 'no' ? 'Optional.' : 'Optional, and separate from the gifts.';
-    $('promise-open').hidden = !answered || promising || !!promise;
-    $('promise-optional').hidden = promising || !!promise;
-    $('promise-form').hidden = !answered || !promising;
-    $('promise-done').hidden = !promise || promising;
-    $('promise-text').textContent = promise;
-  }
-
-  function openPromise() {
-    promising = true;
-    $('promise-input').value = saved.promise || '';
-    $('promise-error').textContent = '';
-    render();
-    $('promise-input').focus();
-  }
-  $('promise-open').addEventListener('click', openPromise);
-  $('promise-change').addEventListener('click', openPromise);
-
-  $('promise-cancel').addEventListener('click', function () {
-    if ($('promise-submit').disabled) return; // on its way already
-    if (unsent.promise) {
-      // It may have been saved after all, so show what the Sheet says.
-      submitting($('promise-submit'), 'Checking\u2026', function () {
-        return loadDetails('', true).then(function () {
-          unsent.promise = promising = false;
-          render();
-        });
-      });
-      return;
-    }
-    promising = false;
-    render();
-    $(saved.promise ? 'promise-change' : 'promise-open').focus({ preventScroll: true });
-  });
-
-  $('promise-form').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var input = $('promise-input');
-    var error = $('promise-error');
-    error.textContent = '';
-    if (!input.value.trim()) { error.textContent = 'Please write your promise first.'; return input.focus(); }
-    submitting($('promise-submit'), 'Sending\u2026', function () {
-      unsent.promise = false;
-      sendingPromise = input.readOnly = true;
-      render();
-      return call({ action: 'promise', token: store.get('token'), promise: input.value }).then(function (data) {
-        promising = false;
-        sendingPromise = false;
-        if (saved) saved.promise = data.promise;
-        render();
-        $('promise-done').focus({ preventScroll: true }); // does nothing when the guest is on another page
-      }).catch(function (err) {
-        sendingPromise = false;
-        if (err.code === 'unknown_guest') {
-          // What they wrote stays in the form, for after the new RSVP.
-          return loadDetails(GONE).then(function () { if (guest === 'none') location.hash = 'rsvp'; });
-        }
-        error.textContent = err.message + (!err.code || err.code === 'server' ? ' Sending it again is safe.' : '');
-        notConfirmed('promise');
-      }).finally(function () { input.readOnly = false; });
-    });
-  });
-
   // ---- The end ----
 
-  /** What the guest typed but didn't send, or sent without an answer. */
+  /** What is on its way, unconfirmed, or typed but not sent. */
   function looseEnds() {
     var out = [];
-    var pending = Object.keys(pendingGifts());
     if (sendingRsvp) out.push('Your RSVP is still sending.');
     else if (unsent.rsvp) out.push("Your RSVP isn't confirmed. Sending it again is safe.");
+    var typed = $('amount').value.trim();
+    var key = giftKey(picked(), plainAmount(typed));
     if (sendingGift) out.push('Your gift is still sending.');
-    else {
-      pending.forEach(function (key) {
-        var parts = key.split(':');
-        out.push(giftName(parts[0]) + ': your ' + money(parts[1] / 100) + " isn't confirmed. Adding it again is safe, it only counts once.");
-      });
-      // An amount that waits for an answer is in the list already.
-      var typed = $('amount').value.trim();
-      if (typed && pending.indexOf(giftKey(picked(), plainAmount(typed))) === -1) out.push('The amount you typed (' + typed + ") isn't added yet.");
-    }
+    else if (typed && !pendingGifts()[key]) out.push('The amount you typed (' + typed + ") isn't sent yet.");
     var promise = $('promise-input').value.trim();
     if (sendingPromise) out.push('Your promise is still sending.');
     else if (unsent.promise) out.push("Your promise isn't confirmed. Sending it again is safe.");
-    else if (promising && promise && promise !== saved.promise) out.push("The promise you wrote isn't sent yet.");
+    else if (promise && promise !== saved.promise) out.push("The promise you wrote isn't sent yet.");
     return out;
   }
 
@@ -899,35 +890,38 @@
     var summary = $('done-summary');
     list.textContent = summary.textContent = '';
     if (shown !== 'done') return;
+    var given = hasGiven();
+    var rsvpOpen = sendingRsvp || unsent.rsvp;
     var loose = looseEnds();
-    var ask = loose.length > 0 && !finished;
-    var rsvpOpen = sendingRsvp || unsent.rsvp; // then what is known about the RSVP may be out of date
+    var complete = given && !loose.length && !unsent.gift;
+    var unsure = sendingGift ? [] : Object.keys(pendingGifts()).map(function (key) {
+      var parts = key.split(':');
+      return giftName(parts[0]) + ': your ' + money(parts[1] / 100) + " isn't confirmed. Send it again, it only counts once.";
+    });
+    var toCome = !given && !unsure.length && !sendingGift;
+    if (toCome && rsvpOpen) loose.push('Your gift is still to come.');
+    loose = loose.concat(unsure);
     loose.forEach(function (text) { list.appendChild(make('li', '', text)); });
     list.hidden = !loose.length;
-    $('done-ask').hidden = !ask;
-    $('done-end').hidden = ask;
+    $('done-back').hidden = complete;
     $('done-back').hash = rsvpOpen ? 'rsvp' : 'gift';
-    $('done-title').textContent = ask || rsvpOpen ? 'Almost done' : "You're all set!";
-    $('done-lead').textContent = ask ? 'One more look before you go:'
-      : (rsvpOpen ? '' : 'See you there, ' + saved.firstName + '! ') + (loose.length ? 'This is still open:' : 'Everything listed here is saved.');
-    if (ask) return;
+    $('done-back').textContent = rsvpOpen ? 'Back to my RSVP' : 'Back to the gifts';
+    $('done-end').hidden = !complete;
+    $('done-title').textContent = complete ? "You're all set!" : 'Almost done';
+    $('done-lead').textContent = complete ? 'See you there, ' + saved.firstName + '!' + (loose.length ? '' : ' Everything listed here is saved.')
+      : rsvpOpen ? 'This is still open:'
+        : 'Your RSVP is saved. ' + (toCome ? 'Your gift is still to come.' : 'This is still open:');
+    if (!complete) return;
     var add = function (label, lines) {
       if (!lines.length) return;
       summary.appendChild(make('dt', '', label));
       lines.forEach(function (line) { summary.appendChild(make('dd', '', line)); });
     };
     add('Date', partyDate ? [partyDate] : []);
-    add(rsvpOpen ? 'Last confirmed RSVP' : 'Your RSVP', ['Yes, ' + saved.firstName + ' ' + saved.lastName + (saved.plusOneName ? ' and ' + saved.plusOneName : '')]);
-    add('Gifts sent from this device', givenGifts().map(function (g) { return giftName(g.gift) + ': ' + money(g.cents / 100); }));
+    add('Your RSVP', ['Yes, ' + saved.firstName + ' ' + saved.lastName + (saved.plusOneName ? ' and ' + saved.plusOneName : '')]);
+    add('Gifts sent from this device', givenLines());
     add('Your promise', saved.promise ? [saved.promise] : []);
   }
-
-  $('done-anyway').addEventListener('click', function () {
-    finished = true;
-    render();
-    scrollTo(0, 0);
-    $('done-title').focus({ preventScroll: true });
-  });
 
   // ---- Confetti ----
 
