@@ -119,6 +119,12 @@ body[data-page="gift"] .navigation a[aria-current] { background: #fff; color: va
 .hero-date .loading { display: inline-block; width: 10em; border-radius: 8px; background: rgb(18 50 74 / 0.12); }
 .hero-countdown { min-height: 1.5em; margin-top: 8px; font-weight: 700; }
 .hero .btn { min-width: 140px; }
+.hero-welcome { max-width: 24rem; margin-bottom: 10px; font-weight: 700; overflow-wrap: anywhere; }
+#hero-details { margin: 4px 0 0 -8px; }
+#hero-details:not([hidden]) + .hero-countdown { margin-top: 0; }
+@media (max-width: 859px) { .hero:has(.hero-welcome:not([hidden])) { --h: 42svh; } } /* room for the greeting above the balloons */
+/* Until we know who is looking, no button for a new guest. */
+body:not([data-page]) #hero-cta, #hero-cta.waiting { visibility: hidden; }
 .postage { position: absolute; top: 14px; right: 14px; width: 62px; transform: rotate(4deg); }
 .postage-edge { fill: none; stroke: var(--sky); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0 7.636; }
 .party { transform-origin: 944px 476px; animation: sway 6s ease-in-out infinite alternate; }
@@ -297,6 +303,7 @@ input:focus-visible + .gift-ring { outline: 3px solid #fff; outline-offset: 2px;
 .suitcase { display: block; width: 168px; margin: 28px auto 18px; }
 .loose { margin: 0 0 18px; padding: 14px 18px; border-radius: var(--radius); background: #fff3c9; list-style: none; }
 .loose li + li { margin-top: 8px; }
+.loose .link-btn { margin: 0 0 0 -8px; }
 .summary { margin-bottom: 18px; padding: 20px 22px; border-radius: 16px; background: linear-gradient(var(--sea) 8px, #fff 8px); overflow-wrap: anywhere; }
 .summary dt { margin-top: 10px; font-size: 0.9375rem; color: var(--ink-soft); }
 .summary dd { font-size: 1.125rem; font-weight: 700; white-space: pre-line; }
