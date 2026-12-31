@@ -1,0 +1,339 @@
+<!doctype html>
+<!--
+  Adapted from https://github.com/rampatra/wedding-website by Ram Patra. Changed December 2026.
+  Free software under the GNU General Public License v3.0, without any warranty. See LICENSE and README.md.
+  The gift photos belong to their owners and are not covered by that licence.
+-->
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <title>You're invited!</title>
+  <meta name="description" content="It's a birthday party. RSVP for the address, the time and the details.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffd13b">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta property="og:title" content="You're invited to a birthday party!">
+  <meta property="og:description" content="Tap to RSVP and get the details.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body id="top">
+
+<svg class="defs" aria-hidden="true">
+  <symbol id="balloon" viewBox="0 0 48 60">
+    <path d="M24 1c13 0 22 10 22 23 0 14-11 27-22 27S2 38 2 24C2 11 11 1 24 1zM19 58l5-8 5 8z"/>
+    <path fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6" d="M11 23c0-7 4-12 9-13"/>
+  </symbol>
+  <symbol id="plane" viewBox="0 0 24 24"><path d="M21.5 2.5c1 1 .6 2.7-.6 3.9L17 10.3l2.3 9.7-1.8 1.8-4.3-8-3.9 3.9.4 2.9-1.4 1.4-1.9-4.4L2 15.7l1.4-1.4 2.9.4 3.9-3.9-8-4.3L4 4.7 13.7 7l3.9-3.9c1.2-1.2 2.9-1.6 3.9-.6z"/></symbol>
+  <symbol id="zoom" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5L21 21M10.5 7.8v5.4M7.8 10.5h5.4"/></symbol>
+  <symbol id="lock" viewBox="0 0 20 20"><path class="shackle" fill="none" stroke="currentColor" stroke-width="2.6" d="M6 10V6.5a4 4 0 0 1 8 0V10"/><rect x="3" y="9" width="14" height="9.5" rx="2.5" fill="currentColor"/></symbol>
+  <symbol id="present" viewBox="0 0 60 60">
+    <path fill="#f4503a" d="M10 28h40v24H10zM6 18h48v10H6z"/><path fill="#ffc233" d="M26 18h8v34h-8z"/>
+    <path fill="none" stroke="#ffc233" stroke-width="4" d="M30 17C24 4 12 8 17 14c3 3 9 3 13 3 4 0 10 0 13-3 5-6-7-10-13 3z"/>
+  </symbol>
+</svg>
+
+<!-- One page shows at a time, chosen by the address: #rsvp, #details, #gift, or none for the invitation (scripts.js). -->
+<header class="navigation">
+  <nav aria-label="Pages">
+    <a href="#invitation" data-nav="invitation">Invitation</a>
+    <a href="#rsvp" data-nav="rsvp" id="nav-rsvp">RSVP</a>
+    <a href="#gift" data-nav="gift" id="nav-gift">Gifts<span id="nav-lock" hidden><svg aria-hidden="true"><use href="#lock"/></svg><span class="visually-hidden"> (locked)</span></span></a>
+  </nav>
+</header>
+
+<main>
+  <div class="container narrow" id="load-error" role="alert" hidden>
+    <div class="notice notice-error">
+      <p id="load-error-text"></p>
+      <button type="button" class="btn btn-dark btn-small" data-retry>Try again</button>
+    </div>
+  </div>
+
+  <!-- Something the guest sent wasn't confirmed, and they are on another page now. -->
+  <div class="container narrow" id="rsvp-unsent" role="alert" hidden>
+    <div class="notice notice-error">
+      <p>Your RSVP isn't confirmed. Please send it again.</p>
+      <a href="#rsvp" class="btn btn-dark btn-small">Back to my RSVP</a>
+    </div>
+  </div>
+  <div class="container narrow" id="promise-unsent" role="alert" hidden>
+    <div class="notice notice-error">
+      <p>Your promise isn't confirmed. Please send it again.</p>
+      <a href="#gift" class="btn btn-dark btn-small" id="promise-unsent-back">Back to my promise</a>
+    </div>
+  </div>
+  <div class="container narrow" id="gift-unsent" role="alert" hidden>
+    <div class="notice notice-error">
+      <p>Your gift isn't confirmed. Please add it again; it will only count once.</p>
+      <a href="#gift" class="btn btn-dark btn-small">Back to my gift</a>
+    </div>
+  </div>
+
+  <section class="page hero" id="page-invitation" aria-labelledby="party-name">
+    <!-- The idea behind every page: keepsakes from one holiday trip. This is the postcard. -->
+    <svg class="scene" viewBox="0 -60 1440 680" aria-hidden="true">
+      <circle cx="600" cy="288" r="84" fill="#ffd13b"/>
+      <g fill="#fff"><path transform="translate(1240 70) scale(1)" d="M0 40a22 22 0 0 1 6-43 34 34 0 0 1 62-10 28 28 0 0 1 46 12 21 21 0 0 1 4 41z"/><path transform="translate(-430 120) scale(1.15)" d="M0 40a22 22 0 0 1 6-43 34 34 0 0 1 62-10 28 28 0 0 1 46 12 21 21 0 0 1 4 41z"/><path transform="translate(-900 40) scale(1)" d="M0 40a22 22 0 0 1 6-43 34 34 0 0 1 62-10 28 28 0 0 1 46 12 21 21 0 0 1 4 41z"/><path transform="translate(1700 120) scale(1.2)" d="M0 40a22 22 0 0 1 6-43 34 34 0 0 1 62-10 28 28 0 0 1 46 12 21 21 0 0 1 4 41z"/></g>
+      <path fill="#8ed8b0" d="M-2200 340v-80c200-60 420-50 620 10 260-90 520-100 820 0 200-50 420-60 640-10 180-20 300 30 420 80z"/>
+      <path fill="#5fc296" d="M-2200 340v-30c300-50 600-40 860 10 240-50 520-60 760-10 120-30 260-10 380 30zM1080 340c80-40 180-70 320-60 300-50 600-10 1000 20v40z"/>
+      <path fill="#17b1b8" d="M-2200 330h4600v290h-4600z"/>
+      <path fill="#0f9aa6" d="M-2200 388c60-14 120-14 180 0s120 14 180 0 120-14 180 0 120 14 180 0 120-14 180 0 120 14 180 0 120-14 180 0 120 14 180 0 120-14 180 0 120 14 180 0 120-14 180 0 120 14 180 0 120-14 180 0 120 14 180 0 120-14 180 0 120 14 180 0 120-14 180 0 120 14 180 0 120-14 180 0 120 14 180 0 120-14 180 0 120 14 180 0 120-14 180 0 120 14 180 0 120-14 280 0v232h-4600z"/>
+      <path fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7" d="M556 352h90M590 368h40M330 420h80M700 432h60M80 366h90M-160 430h110M-420 372h80M1180 372h70M-700 436h90M1330 420h80"/>
+      <g class="boat">
+        <path fill="#fff" d="M512 226v108h-72c36-28 62-62 72-108z"/><path fill="#ff6f52" d="M522 214c36 32 54 72 56 120h-56z"/>
+        <path fill="#12324a" d="M430 344h168c-8 22-22 32-40 32H464c-18 0-30-12-34-32z"/>
+      </g>
+      <path fill="#fff" d="M-2200 536c500-40 1000 30 1500 4s900-30 1300-6c200 10 300-50 520-58s700-30 1280-20v164h-4600z"/>
+      <path fill="#fbdf9f" d="M-2200 548c500-40 1000 30 1500 4s900-30 1300-6c200 10 300-50 520-58s700-30 1280-20v152h-4600z"/>
+      <path fill="#f3c778" d="M-2200 606c600-30 1200 14 1800-6s900-6 1300-14 900-44 1500-30v64h-4600z"/>
+      <path fill="none" stroke="#a8683c" stroke-width="26" stroke-linecap="round" d="M1158 566c-6-150-10-270-66-392"/>
+      <path fill="none" stroke="#8a5230" stroke-width="4" d="M1146 520l26-6M1142 470l26-6M1138 420l26-7M1130 372l26-8M1120 324l25-9M1108 278l24-10M1094 236l22-12"/>
+      <path fill="#157a5c" d="M1092,168Q1020,147,949,285L949,294L960,273L949,313L971,254L959,299L982,238L970,285L993,223L981,271L1004,210L992,257L1015,199L1004,242L1026,190L1017,228L1037,183L1030,214L1048,178L1044,199L1059,174L1059,183L1070,173L1075,165L1081,173L1085,166L1092,176zM1092,168Q1158,154,1225,301L1225,309L1214,287L1225,326L1204,267L1216,311L1194,250L1207,296L1184,234L1196,281L1173,220L1185,265L1163,208L1174,250L1153,197L1162,235L1143,189L1150,219L1132,182L1136,203L1122,178L1123,186L1112,175L1107,167L1102,174L1097,167L1092,176zM1092,168Q1101,77,1111,101L1115,118L1109,106L1124,153L1108,104L1124,156L1106,104L1123,158L1105,105L1121,160L1103,108L1119,161L1102,111L1117,161L1100,117L1113,161L1099,123L1110,160L1097,131L1105,158L1096,140L1100,154L1094,150L1094,148L1093,162L1092,160L1092,176z"/>
+      <path fill="#22a06f" d="M1092,168Q992,84,892,190L894,202L907,183L898,225L923,170L913,217L938,159L928,209L953,151L943,201L969,145L959,194L984,141L975,187L999,139L993,180L1015,139L1010,173L1030,142L1028,167L1045,147L1047,160L1061,154L1068,150L1076,164L1083,161L1092,176zM1092,168Q1187,92,1282,206L1280,216L1267,197L1276,239L1252,183L1263,229L1238,171L1248,220L1223,161L1234,211L1208,154L1219,203L1194,149L1203,195L1179,146L1186,187L1165,145L1170,179L1150,147L1152,171L1135,151L1134,163L1121,157L1114,152L1106,165L1100,161L1092,176zM1092,168Q1039,67,987,111L985,126L995,113L983,159L1003,109L990,159L1011,106L997,159L1019,105L1006,159L1027,106L1014,159L1035,109L1023,158L1043,113L1033,157L1051,119L1043,156L1059,127L1054,154L1067,137L1066,151L1075,148L1079,146L1083,161L1087,159L1092,176zM1092,168Q1150,69,1209,114L1210,130L1200,116L1212,162L1191,112L1204,162L1182,109L1195,162L1173,108L1186,162L1164,109L1177,161L1155,111L1166,160L1146,115L1156,159L1137,121L1144,157L1128,128L1132,155L1119,138L1120,152L1110,149L1106,146L1101,161L1096,159L1092,176z"/>
+      <g fill="#7a4526"><circle cx="1082" cy="184" r="13"/><circle cx="1106" cy="188" r="13"/></g>
+      <ellipse cx="850" cy="592" rx="150" ry="9" fill="#d9a758"/>
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <g stroke="#12324a"><g stroke-width="1.8"><path d="M760 474v116M702 532h116M719 491l82 82M719 573l82-82M930 474v116M872 532h116M889 491l82 82M889 573l82-82"/></g><circle cx="760" cy="532" r="56" stroke-width="9"/><circle cx="930" cy="532" r="56" stroke-width="9"/></g>
+        <path stroke="#e2492f" stroke-width="10" d="M783 440l-23 92M786 456q14 66 64 78M787 446q38 42 84 24M850 534l28-84M850 534h80l-60-62"/>
+        <path stroke="#fff" stroke-width="7" d="M694 520a67 67 0 0 1 98-46M868 502a68 68 0 0 1 128 18"/>
+        <path stroke="#12324a" stroke-width="8" d="M783 440l-7-30q34-14 52 4M862 442h38M898 476h58M850 534l-14 22h14"/>
+      </g>
+      <path fill="#d99a4e" d="M716 424h56l-6 42h-44z"/><path fill="none" stroke="#a8683c" stroke-width="3" d="M718 438h52M720 452h48"/>
+      <g class="party">
+        <path fill="none" stroke="#12324a" stroke-width="2.5" d="M913 102Q922 319 944 476M841 146Q886 341 944 476M985 152Q958 344 944 476M879 222Q905 379 944 476M949 228Q940 382 944 476"/>
+        <use href="#balloon" x="872" y="2" width="82" height="103" fill="#ffd13b"/>
+        <use href="#balloon" x="800" y="46" width="82" height="103" fill="#ff6f52"/>
+        <use href="#balloon" x="944" y="52" width="82" height="103" fill="#2f74c0"/>
+        <use href="#balloon" x="838" y="122" width="82" height="103" fill="#fff"/>
+        <use href="#balloon" x="908" y="128" width="82" height="103" fill="#ff8fab"/>
+      </g>
+    </svg>
+    <svg class="postage" viewBox="0 0 84 100" aria-hidden="true">
+      <path fill="#fff" d="M4 4h76v92H4z"/><path class="postage-edge" d="M4 4h76v92H4z"/>
+      <path fill="#ff6f52" d="M12 12h60v76H12z"/>
+      <path fill="#fff" d="M20 58c0-6 4-9 9-9h26c5 0 9 3 9 9v20H20z"/><path fill="#ffd13b" d="M20 58c0-6 4-9 9-9h26c5 0 9 3 9 9v5c-4 5-8 5-11 0-3 5-8 5-11 0-3 5-8 5-11 0-3 5-7 5-11 0z"/>
+      <path stroke="#12324a" stroke-width="3.5" d="M31 48V36M42 48V34M53 48V36"/><path fill="#ffd13b" d="M31 33c-4-4-1-8 0-11 1 3 4 7 0 11zM42 31c-4-4-1-8 0-11 1 3 4 7 0 11zM53 33c-4-4-1-8 0-11 1 3 4 7 0 11z"/>
+    </svg>
+    <div class="hero-content">
+      <p class="hero-kicker">You're invited to</p>
+      <h1 id="party-name" tabindex="-1">A birthday party</h1>
+      <p class="hero-date"><span id="party-date" class="loading">&nbsp;</span><span id="party-area" hidden></span></p>
+      <a href="#rsvp" class="btn btn-dark" id="hero-cta">RSVP</a>
+      <p class="hero-countdown" id="countdown"></p>
+    </div>
+  </section>
+
+  <!-- Stands in for the RSVP and details pages while a returning guest's RSVP loads. -->
+  <section class="page container narrow" id="page-wait" aria-labelledby="wait-title" hidden>
+    <h2 id="wait-title" tabindex="-1">Finding your RSVP&hellip;</h2>
+    <div class="notice notice-error" id="wait-error" role="alert" hidden>
+      <p data-guest-error></p>
+      <button type="button" class="btn btn-dark btn-small" id="details-retry" data-retry>Try again</button>
+    </div>
+  </section>
+
+  <section class="page container narrow" id="page-rsvp" aria-labelledby="rsvp-title" hidden>
+    <h2 id="rsvp-title" tabindex="-1">Are you coming?</h2>
+    <p class="when" id="rsvp-when" hidden></p>
+
+    <form id="rsvp-form" class="rsvp-form" novalidate>
+      <p class="lead" id="rsvp-lead">Say yes to get the exact time and address.</p>
+
+      <fieldset class="choices">
+        <legend class="visually-hidden">Are you coming?</legend>
+        <label><input type="radio" name="response" value="yes"><span>Yes, I'm in!</span></label>
+        <label><input type="radio" name="response" value="plus-one"><span>Yes, with a +1</span></label>
+        <label><input type="radio" name="response" value="no"><span>Can't make it</span></label>
+      </fieldset>
+
+      <div class="form-row">
+        <div class="form-input-group">
+          <label for="first-name">First name</label>
+          <input id="first-name" name="firstName" autocomplete="given-name" maxlength="100" required>
+        </div>
+        <div class="form-input-group">
+          <label for="last-name">Last name</label>
+          <input id="last-name" name="lastName" autocomplete="family-name" maxlength="100" required>
+        </div>
+      </div>
+      <div class="form-input-group" id="plus-one-group" hidden>
+        <label for="plus-one-name">Your +1's name</label>
+        <input id="plus-one-name" name="plusOneName" autocomplete="off" autocapitalize="words" maxlength="100" required>
+      </div>
+      <div class="form-input-group">
+        <label for="note">Note <span class="optional">(optional)</span></label>
+        <textarea id="note" name="note" rows="1" maxlength="500" placeholder="Allergies, song requests"></textarea>
+      </div>
+      <p class="form-error" id="rsvp-error" role="alert"></p>
+      <button class="btn btn-accent btn-wide" id="rsvp-submit">Send RSVP</button>
+      <button type="button" class="link-btn" id="rsvp-cancel" hidden>Never mind, keep my RSVP</button>
+    </form>
+
+    <div id="declined" hidden>
+      <p class="lead">Thanks for letting me know. You'll be missed!</p>
+      <button type="button" class="btn btn-accent btn-wide" id="rsvp-edit">Plans changed? Update your RSVP</button>
+      <div id="promise-after-no"></div>
+      <a class="link-btn" href="#invitation">Back to the invitation</a>
+    </div>
+  </section>
+
+  <section class="page container narrow" id="page-details" aria-labelledby="details-title" hidden>
+    <h2 id="details-title" tabindex="-1">You're on the list</h2>
+    <p class="lead" id="details-lead"></p>
+    <div class="pass">
+      <p class="pass-head"><svg aria-hidden="true"><use href="#plane"/></svg>Boarding pass</p>
+      <svg class="stamp" viewBox="0 0 148 92" aria-hidden="true">
+        <g fill="none" stroke="currentColor"><rect x="3" y="3" width="142" height="86" rx="14" stroke-width="4" fill="#fff"/><rect x="10" y="10" width="128" height="72" rx="9" stroke-width="1.8"/>
+        <path stroke-width="2.5" d="M22 31q5-5 10 0t10 0 10 0M96 31q5-5 10 0t10 0 10 0"/></g>
+        <use href="#plane" x="62" y="17" width="24" height="24" fill="currentColor"/>
+        <text x="74" y="66" text-anchor="middle" textLength="112">GOOD TO GO</text>
+      </svg>
+      <dl class="ticket">
+      <div class="ticket-when">
+        <dt>When</dt>
+        <dd><span id="detail-date"></span><strong id="detail-time"></strong><small id="detail-time-note" hidden></small></dd>
+      </div>
+      <div class="ticket-where">
+        <dt>Where</dt>
+        <dd id="detail-address"></dd>
+      </div>
+      </dl>
+      <div class="barcode" aria-hidden="true"></div>
+    </div>
+    <a class="btn btn-accent btn-wide" id="to-gift" href="#gift">See the gifts (optional)</a>
+    <a class="link-btn" id="skip-gifts" href="#done">Skip the gifts</a>
+    <a class="link-btn" id="change-rsvp" href="#rsvp">Change my RSVP</a>
+
+    <p class="directions-note" id="directions-loading" hidden>Getting the directions&hellip;</p>
+    <div class="directions-note" id="directions-error" hidden>
+      <p>The directions didn't load.</p>
+      <button type="button" class="btn btn-small btn-outline" id="directions-retry">Try again</button>
+    </div>
+    <!-- Filled by scripts.js from the private script, only after a yes. Nothing about the place belongs in this file. -->
+    <section class="directions" id="directions" aria-labelledby="directions-title" hidden>
+      <h3 id="directions-title">Getting there</h3>
+      <div id="directions-body"></div>
+    </section>
+  </section>
+
+  <section class="page container gift" id="page-gift" aria-labelledby="gift-title" hidden>
+    <h2 id="gift-title" class="visually-hidden" tabindex="-1">The gifts</h2>
+    <p class="gift-message" id="gift-message"></p>
+    <p class="small" id="gift-optional">Gifts are optional.</p>
+
+    <form id="gift-form" novalidate>
+      <!-- The gifts come from the private script after a yes. Nothing about them belongs in this file.
+           Their photos are files in this folder, named after the gift's id in Code.gs. To swap one, replace the file. -->
+      <fieldset class="gift-cards" id="gift-cards">
+        <legend class="visually-hidden">Pick a gift</legend>
+      </fieldset>
+
+      <p class="gift-thanks" id="gift-thanks" tabindex="-1"></p>
+
+      <div class="gift-entry" id="gift-open" hidden>
+        <p>1. Send an Interac <span class="nowrap">e-Transfer</span> to:</p>
+        <div class="copy-row">
+          <strong id="etransfer"></strong>
+          <button type="button" class="btn btn-small btn-outline" id="copy" hidden>Copy</button>
+        </div>
+        <label for="amount">2. Tell me how much you sent (<span id="picked"></span>):</label>
+        <div class="amount-row">
+          <div class="amount">
+            <span aria-hidden="true">$</span>
+            <input id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0">
+          </div>
+          <button class="btn btn-sun" id="gift-submit">Add it</button>
+        </div>
+        <p class="form-error" id="gift-error" role="alert"></p>
+        <p class="small">Only I can see who gave what, and how much.</p>
+      </div>
+    </form>
+
+    <p class="gift-keepsake" id="gift-keepsake"></p>
+
+    <!-- An optional promise. Not a gift and not about money, so it stands apart. After a no it moves to the RSVP page. -->
+    <div id="promise-after-gifts">
+    <section class="promise" id="promise" aria-label="An optional promise" hidden>
+      <button type="button" class="btn btn-outline" id="promise-open">Make it more special</button>
+      <p class="small" id="promise-optional">Optional, and separate from the gifts.</p>
+      <form class="promise-card" id="promise-form" novalidate hidden>
+        <label for="promise-input">Promise me one experience this year. Something personal that you'd like to share with me.</label>
+        <textarea id="promise-input" rows="3" maxlength="300" placeholder="I'll cook you my family's traditional dish" aria-describedby="promise-hint promise-private"></textarea>
+        <p id="promise-hint">Or: I'll show you my favourite cozy spot.</p>
+        <p class="form-error" id="promise-error" role="alert"></p>
+        <div class="promise-buttons">
+          <button class="btn btn-accent" id="promise-submit">Send</button>
+          <button type="button" class="link-btn" id="promise-cancel">Cancel</button>
+        </div>
+        <p class="small" id="promise-private">Optional. Only I can see this.</p>
+      </form>
+      <div class="promise-card" id="promise-done" tabindex="-1" hidden>
+        <p>Thank you! You promised:</p>
+        <p class="promise-text" id="promise-text"></p>
+        <p class="small">Only I can see this.</p>
+        <button type="button" class="link-btn" id="promise-change">Change it</button>
+      </div>
+    </section>
+    </div>
+
+    <div class="finish">
+      <a href="#done" class="btn btn-sun btn-wide" id="finish">Finish</a>
+      <p class="small">Anything already confirmed is saved.</p>
+    </div>
+  </section>
+
+  <!-- The gifts page before a yes. -->
+  <section class="page container narrow locked" id="page-locked" aria-labelledby="locked-title" hidden>
+    <svg class="suitcase" viewBox="0 0 160 130" aria-hidden="true">
+      <path fill="none" stroke="#12324a" stroke-width="8" d="M58 32V18q0-8 8-8h28q8 0 8 8v14"/>
+      <rect x="10" y="30" width="140" height="90" rx="14" fill="#ff6f52"/><path fill="#e2492f" d="M34 30h12v90H34zM114 30h12v90h-12z"/>
+      <circle cx="80" cy="76" r="27" fill="#fff"/><g color="#12324a"><use href="#lock" x="64" y="59" width="32" height="32"/></g>
+    </svg>
+    <h2 id="locked-title" tabindex="-1">Gifts come next, if you like</h2>
+    <p class="lead">They're optional. RSVP yes to see them.</p>
+    <a href="#rsvp" class="btn btn-accent btn-wide" id="locked-rsvp">Go to the RSVP</a>
+  </section>
+
+  <!-- The end. It sends nothing: every form already saved by itself. -->
+  <section class="page container narrow" id="page-done" aria-labelledby="done-title" hidden>
+    <h2 id="done-title" tabindex="-1">You're all set!</h2>
+    <p class="lead" id="done-lead"></p>
+    <ul class="loose" id="done-loose" aria-live="polite" hidden></ul>
+    <div id="done-ask" hidden>
+      <a href="#gift" class="btn btn-accent btn-wide" id="done-back">Go back</a>
+      <button type="button" class="link-btn" id="done-anyway">Finish anyway</button>
+    </div>
+    <div id="done-end">
+      <dl class="summary" id="done-summary"></dl>
+      <a href="#details" class="btn btn-accent btn-wide">See the details</a>
+      <a href="#gift" class="link-btn">Back to the gifts</a>
+    </div>
+  </section>
+</main>
+
+<!-- The sea at the end of the page, where there is room for it. -->
+<svg class="shore" viewBox="0 0 1440 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <path fill="#fff" d="M746 14v52h-36c18-13 31-30 36-52z"/><path fill="#ff6f52" d="M751 8c18 16 27 35 28 58h-28z"/><path fill="#12324a" d="M704 71h86c-4 11-11 16-20 16h-48c-9 0-15-6-18-16z"/>
+  <path fill="#17b1b8" d="M0 84c40-10 80-10 120 0s80 10 120 0 80-10 120 0 80 10 120 0 80-10 120 0 80 10 120 0 80-10 120 0 80 10 120 0 80-10 120 0 80 10 120 0 80-10 120 0 80 10 120 0v36H0z"/>
+  <path fill="#0f9aa6" d="M0 106c40 8 80 8 120 0s80-8 120 0 80 8 120 0 80-8 120 0 80 8 120 0 80-8 120 0 80 8 120 0 80-8 120 0 80 8 120 0 80-8 120 0 80 8 120 0 80-8 120 0v14H0z"/>
+</svg>
+
+<!-- Shows a gift photo or a directions photo, with zoom. -->
+<dialog class="photo-view" id="photo-view">
+  <div class="photo-stage" id="photo-stage"><img id="photo-large" alt="" draggable="false"></div>
+  <p class="photo-hint">Pinch or double tap to zoom</p>
+  <div class="photo-tools">
+    <button type="button" class="btn btn-small btn-outline" id="photo-out" aria-label="Zoom out">&minus;</button>
+    <button type="button" class="btn btn-small btn-outline" id="photo-in" aria-label="Zoom in">+</button>
+    <button type="button" class="btn btn-small btn-sun" id="photo-close" autofocus>Close</button>
+  </div>
+</dialog>
+
+<script src="config.js"></script>
+<script src="scripts.js"></script>
+</body>
+</html>
