@@ -139,7 +139,8 @@
     $('calendar-add').hidden = guest !== 'yes' || !details || !partyDay;
     if ($('calendar-add').hidden) foldCalendar(false);
     $('way-copy').hidden = guest !== 'yes' || !wayLink;
-    $('take-along').hidden = $('calendar-add').hidden && $('way-copy').hidden;
+    $('map-link').hidden = guest !== 'yes' || !$('map-link').hasAttribute('href');
+    $('take-along').hidden = $('map-link').hidden && $('calendar-add').hidden && $('way-copy').hidden;
     if (page === 'details') loadDirections();
     if (before !== page) leavePhoto();
 
@@ -164,6 +165,7 @@
       details = null;
       wayLink = $('way-link').textContent = '';
       $('way-link').hidden = true;
+      $('map-link').removeAttribute('href');
       ['detail-time', 'detail-time-note', 'detail-address', 'etransfer'].forEach(function (id) { $(id).textContent = ''; });
       showGifts(null);
       dropDirections();
@@ -310,6 +312,7 @@
     $('detail-time-note').textContent = data.details.timeNote;
     $('detail-time-note').hidden = !data.details.timeNote;
     $('detail-address').textContent = data.details.address;
+    if (data.details.address) $('map-link').href = mapLink(data.details.address); else $('map-link').removeAttribute('href');
     $('etransfer').textContent = data.details.etransfer;
     $('copy').hidden = data.details.etransfer.indexOf('@') === -1;
     showGifts(data.details.gifts);
@@ -354,6 +357,12 @@
       if (err.name !== 'AbortError') return copyWay(); // the guest just closed it
     });
   });
+
+  /** A Google Maps search for the address. Google gets it only when someone taps the link. */
+  function mapLink(address) {
+    var place = address.replace(/\s+/g, ' ').trim() + (/north york|toronto/i.test(address) ? '' : ', North York, ON');
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place);
+  }
 
   // ---- Calendar file ----
 
@@ -874,7 +883,8 @@
 
   function showProgress() {
     var done = hasGiven();
-    $('progress').textContent = guest !== 'yes' ? '' : done ? "You're all set!" : 'Next stop: my wish list';
+    $('progress').textContent = guest !== 'yes' ? '' : done ? "You're all set!" : 'Thanks for the RSVP!';
+    $('curious').hidden = done;
     $('nav-todo').hidden = guest !== 'yes' || done || unlocking;
 
     var yes = guest === 'yes';
@@ -1012,7 +1022,7 @@
   // Another tab changed something.
   addEventListener('storage', function (e) {
     if (guest !== 'yes' || !/^party\.(draft|gifts|given|promise)$/.test(e.key)) return;
-    if (e.key === 'party.promise' && e.newValue) {
+    if (e.key === 'party.promise' && e.newValue !== null) { // empty when it was taken away
       promiseConfirmed(e.newValue);
       unsent.promise = false;
     }
@@ -1122,12 +1132,15 @@
     if ($('finish').disabled) return;
     ['pick-error', 'gift-error', 'finish-error'].forEach(function (id) { $(id).textContent = ''; });
     var promise = $('promise-input').value.trim();
+    // An open box that was emptied takes the promise away. Folded, it can't: nobody would see it happen.
+    var remove = !promise && boxOpen && (!!promiseFilled || unsent.promise);
     // Another tab may have moved on without this one hearing of it. A gift confirmed there is not sent again, and a changed
     // one is shown first.
     var before = formId;
     showDraft();
     if (formId && formId !== before) return;
     if (promise) promise = $('promise-input').value.trim();
+    if (remove) $('promise-input').value = '';
     var typed = $('amount').value.trim();
     var amount = plainAmount(typed);
     var gift = picked();
@@ -1144,8 +1157,7 @@
       return $('amount').focus();
     }
     // Sent again when unsure, even if it is back to the old text: the Sheet may have the other one.
-    var send = !!promise && (promise !== saved.promise || unsent.promise);
-    var check = !promise && unsent.promise; // emptied after a lost reply: see what the Sheet has
+    var send = remove || (!!promise && (promise !== saved.promise || unsent.promise));
     var giftError, promiseError;
 
     submitting($('finish'), 'Sending\u2026', function () {
@@ -1160,16 +1172,16 @@
         // The guest has something to put right first.
         if (giftError && ['unknown_guest', 'declined', 'bad_amount', 'bad_gift'].indexOf(giftError.code) !== -1) return;
         if (send) return savePromise(promise).catch(function (err) { promiseError = err; });
-        if (check) return loadDetails('', true).then(function () { unsent.promise = false; });
       }).then(function () {
         sendingPromise = false;
-        return finishUp(gift, send, giftError, promiseError, changing);
+        return finishUp(gift, send, giftError, promiseError, changing, remove);
       });
     });
   });
 
   /** On to the summary when everything is confirmed. Otherwise the guest stays, and hears which part isn't. */
-  function finishUp(gift, sentPromise, giftError, promiseError, changing) {
+  function finishUp(gift, sentPromise, giftError, promiseError, changing, removing) {
+    if (removing && promiseError) $('promise-input').value = ''; // so Finish tries the same again
     var code = (giftError && giftError.code) || (promiseError && promiseError.code);
     if (code === 'unknown_guest' || code === 'declined') {
       return loadDetails(GONE).then(function () { // what they typed stays, for after the new RSVP
@@ -1185,7 +1197,7 @@
     }
     if (!giftError && !promiseError) {
       boxOpen = false;
-      showDraft(); // also puts back an emptied promise: a saved one can be changed, not removed
+      showDraft();
       render();
       if (changing) backToGiven();
       else if (wanted() === 'gift' && guest === 'yes') location.hash = 'done';
@@ -1194,8 +1206,9 @@
     }
     $('finish-error').textContent = (giftError && promiseError
       ? "Your gift and your promise aren't confirmed yet. Press Finish to send them again. The gift only counts once."
-      : giftError ? (sentPromise ? 'Your promise is saved. ' : '') + GIFT_AGAIN
-        : (gift ? 'Your gift is in. ' : '') + "Your promise isn't confirmed yet. Press Finish to send it again.")
+      : giftError ? (sentPromise && !removing ? 'Your promise is saved. ' : '') + GIFT_AGAIN
+        : (gift ? 'Your gift is in. ' : '') + (removing ? "I couldn't remove your promise yet. Press Finish to try again."
+          : "Your promise isn't confirmed yet. Press Finish to send it again."))
       + ' ' + (giftError || promiseError).message;
     if (giftError) notConfirmed('gift');
     if (promiseError) {
@@ -1258,7 +1271,7 @@
     $('done-lead').textContent = complete ? 'See you there, ' + saved.firstName + '! Everything listed here is saved.'
       : rsvpOpen ? 'This is still open:'
         : (given ? 'Your RSVP and your gift are saved. ' : 'Your RSVP is saved. ')
-          + (toCome && !loose.length ? 'My wish list is next.' : 'This is still open:');
+          + (toCome && !loose.length ? 'Curious about the gift? I made it easy for you.' : 'This is still open:');
     if (!complete) return;
     var add = function (label, lines) {
       if (!lines.length) return;

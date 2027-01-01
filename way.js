@@ -54,12 +54,20 @@
     return day.toLocaleDateString('en-CA', { weekday: 'long' }) + ', ' + day.toLocaleDateString('en-CA', { month: 'long', day: 'numeric' });
   }
 
+  /** A Google Maps search for the address. Google gets it only when someone taps the link. */
+  function mapLink(address) {
+    var place = address.replace(/\s+/g, ' ').trim() + (/north york|toronto/i.test(address) ? '' : ', North York, ON');
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place);
+  }
+
   function fill(data) {
     $('date').textContent = dayText(data.date);
     $('time').textContent = data.time;
     $('time-note').textContent = data.timeNote;
     $('time-note').hidden = !data.timeNote;
     $('address').textContent = data.address;
+    $('map').hidden = !data.address;
+    $('map').href = mapLink(data.address);
     showDirections(data.directions || {}, '');
     show('way');
   }
