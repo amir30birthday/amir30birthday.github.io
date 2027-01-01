@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- When, where and how to get there, for anyone with the link. Free software under the GNU GPL v3.0. See LICENSE and README.md.
+     Everything comes from the private script. Nothing about the place belongs in this file. -->
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <title>How to get there</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#dcf4f2">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta property="og:title" content="How to get to the party">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="page container narrow way-page">
+  <h1>How to get there</h1>
+  <p class="lead" id="loading" role="status">Getting the directions&hellip;</p>
+
+  <div class="notice notice-error" id="problem" role="alert" hidden>
+    <p id="problem-text"></p>
+    <button type="button" class="btn btn-dark btn-small" id="retry">Try again</button>
+    <a class="btn btn-dark btn-small" id="invitation" href="./">Open the invitation</a>
+  </div>
+
+  <div id="way" hidden>
+    <div class="pass">
+      <dl class="ticket">
+        <div class="ticket-when">
+          <dt>When</dt>
+          <dd><span id="date"></span><strong id="time"></strong><small id="time-note"></small></dd>
+        </div>
+        <div class="ticket-where">
+          <dt>Where</dt>
+          <dd id="address"></dd>
+        </div>
+      </dl>
+    </div>
+    <div class="directions" id="directions"></div>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="way.js"></script>
+</body>
+</html>

@@ -197,6 +197,9 @@ body[data-page="details"] .shore, body[data-page="locked"] .shore, body[data-pag
 .ticket dd { font-size: 1.5rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; white-space: pre-line; overflow-wrap: anywhere; }
 .ticket dd small { display: block; margin-top: 6px; font-size: 1.0625rem; font-weight: 600; letter-spacing: 0; line-height: 1.35; }
 .ticket dd span, .ticket dd strong { display: block; font-weight: inherit; }
+.take-along { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 22px 20px; }
+.take-along p { width: 100%; margin: 0; overflow-wrap: anywhere; }
+.way-link { user-select: all; -webkit-user-select: all; }
 @keyframes pop { from { transform: scale(0.94) rotate(-1.5deg); opacity: 0; } }
 
 /* Directions */
@@ -219,6 +222,12 @@ body[data-page="details"] .shore, body[data-page="locked"] .shore, body[data-pag
 .step-number::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 50% 50% 4px 50%; background: var(--coral-deep); transform: rotate(45deg); }
 .step-photo { display: block; width: fit-content; max-width: 100%; padding: 8px; border: 0; border-radius: 6px; background: #fff; box-shadow: 0 3px 0 rgb(18 50 74 / 0.14); cursor: zoom-in; }
 .step-photo img { display: block; width: auto; max-width: 100%; max-height: 440px; border-radius: 2px; }
+
+/* The page a guest can forward */
+.way-page { flex: none; padding-top: 24px; }
+.way-page h1 { font-size: clamp(2rem, 9.6vw, 3.5rem); line-height: 1; }
+.way-page h2 { margin: 28px 0 16px; font-size: 1.5rem; line-height: 1.3; }
+.way-page .step-photo { cursor: auto; }
 
 /* Photo viewer */
 .photo-view { max-width: none; max-height: none; width: 100%; height: 100%; padding: 0; border: 0; background: #082c3a; color: #fff; touch-action: none; overflow: hidden; }

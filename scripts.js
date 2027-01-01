@@ -59,6 +59,8 @@
   // What we know about this guest: none (no RSVP), loading, error (couldn't check), yes or no.
   var guest = store.get('token') ? 'loading' : 'none';
   var saved = null; // the last confirmed RSVP, when there is one
+  var details = null; // the private details, only after a yes
+  var wayLink = ''; // to way.html, with a key that only opens the way there. Empty with a script that doesn't know it
   var editing = false; // a "no" guest who wants to change it
   var shown = '';
   var partyName = '';
@@ -134,6 +136,9 @@
     showProgress();
     fillPromise();
     showDone();
+    $('calendar-add').hidden = guest !== 'yes' || !details || !partyDay;
+    $('way-copy').hidden = guest !== 'yes' || !wayLink;
+    $('take-along').hidden = $('calendar-add').hidden && $('way-copy').hidden;
     if (page === 'details') loadDirections();
     if (before !== page) leavePhoto();
 
@@ -155,6 +160,9 @@
     saved = rsvp || null;
     if (state !== 'yes') {
       // Takes the private details off the page.
+      details = null;
+      wayLink = $('way-link').textContent = '';
+      $('way-link').hidden = true;
       ['detail-time', 'detail-time-note', 'detail-address', 'etransfer'].forEach(function (id) { $(id).textContent = ''; });
       showGifts(null);
       dropDirections();
@@ -165,6 +173,7 @@
   // ---- Public info ----
 
   var partyDate = '';
+  var partyDay = ''; // like 2027-01-30, or empty when the Sheet has another kind of text
 
   function loadInfo() {
     infoFailed = false;
@@ -191,10 +200,12 @@
   function showDate(text, timeOfDay, area) {
     var iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
     partyDate = text;
+    partyDay = '';
     var evening = text;
     $('countdown').textContent = '';
     if (iso) {
       var day = new Date(+iso[1], +iso[2] - 1, +iso[3]);
+      if (day.getDate() === +iso[3]) partyDay = iso[1] + '-' + iso[2].padStart(2, '0') + '-' + iso[3].padStart(2, '0');
       var weekday = day.toLocaleDateString('en-CA', { weekday: 'long' });
       var rest = ', ' + day.toLocaleDateString('en-CA', { month: 'long', day: 'numeric' });
       partyDate = weekday + rest;
@@ -290,6 +301,9 @@
 
   function showDetails(data) {
     var rsvp = data.rsvp;
+    details = data.details;
+    // After the #, so the web host never gets to see the key.
+    wayLink = /^[0-9a-f]{64}$/.test(data.wayKey) ? new URL('way.html', PAGE).href + '#' + data.wayKey : '';
     $('details-lead').textContent = 'See you ' + (rsvp.plusOne === 'yes' ? 'and your +1 ' : '') + 'there, ' + rsvp.firstName + '!';
     $('detail-time').textContent = data.details.time;
     $('detail-time-note').textContent = data.details.timeNote;
@@ -317,6 +331,113 @@
       setGuest('error');
     });
   }
+
+  // ---- The link to take along ----
+
+  var PAGE = location.href.split(/[?#]/)[0];
+
+  function copyWay() {
+    return Promise.resolve().then(function () { return navigator.clipboard.writeText(wayLink); }).then(function () {
+      $('way-copy').textContent = 'Copied';
+      setTimeout(function () { $('way-copy').textContent = 'Copy the directions link'; }, 2000);
+    }).catch(function () { // shown instead, ready to copy by hand
+      $('way-link').textContent = wayLink;
+      $('way-link').hidden = false;
+      getSelection().selectAllChildren($('way-link'));
+    });
+  }
+  $('way-copy').addEventListener('click', function () {
+    // Phones have a share sheet, with Copy in it. On a computer it only gets in the way.
+    if (!navigator.share || !matchMedia('(pointer: coarse)').matches) return copyWay();
+    navigator.share({ url: wayLink }).catch(function (err) {
+      if (err.name !== 'AbortError') return copyWay(); // the guest just closed it
+    });
+  });
+
+  // ---- Calendar file ----
+
+  // Toronto's clock, spelled out, so a phone in any time zone puts the party at the right moment.
+  var TORONTO = [
+    'BEGIN:VTIMEZONE', 'TZID:America/Toronto',
+    'BEGIN:DAYLIGHT', 'DTSTART:20070311T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0400', 'TZNAME:EDT', 'END:DAYLIGHT',
+    'BEGIN:STANDARD', 'DTSTART:20071104T020000', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU', 'TZOFFSETFROM:-0400', 'TZOFFSETTO:-0500', 'TZNAME:EST', 'END:STANDARD',
+    'END:VTIMEZONE',
+  ];
+
+  /** "3:15 PM", "3.15 p.m." or "15:15" becomes "151500". Empty when it isn't clearly one time: "3:15" alone could be either. */
+  function clockTime(text) {
+    var t = /^\s*(\d{1,2})(?:[:.](\d\d))?\s*(?:([ap])\.?\s?m\.?)?\s*$/i.exec(text);
+    if (!t) return '';
+    var hour = +t[1];
+    var minute = t[2] || '00';
+    if (t[3]) {
+      if (hour < 1 || hour > 12) return '';
+      hour = hour % 12 + (/p/i.test(t[3]) ? 12 : 0);
+    } else if (!t[2] || hour < 13) return '';
+    return hour > 23 || +minute > 59 ? '' : String(hour).padStart(2, '0') + minute + '00';
+  }
+
+  function calendarText(text) {
+    return text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim()
+      .replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+  }
+
+  /** A line holds at most 75 bytes. The rest goes on the next one, after a space, never in the middle of a character. */
+  function foldLine(line) {
+    var out = '';
+    var used = 0;
+    Array.from(line).forEach(function (character) {
+      var size = new TextEncoder().encode(character).length;
+      if (used + size > 75) {
+        out += '\r\n ';
+        used = 1;
+      }
+      out += character;
+      used += size;
+    });
+    return out + '\r\n';
+  }
+
+  /** The party as a calendar file, made on this device from the details on the page. */
+  function calendarFile() {
+    var day = partyDay.replace(/-/g, '');
+    var next = new Date(Date.parse(partyDay) + 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+    var time = clockTime(details.time);
+    var about = [time ? '' : details.time, details.timeNote, wayLink || PAGE].filter(Boolean).join('\n');
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Party page//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'].concat(time ? TORONTO : [], [
+      'BEGIN:VEVENT',
+      'UID:party-' + location.host.replace(/[^\w.-]/g, '-'), // always the same, so a second tap is the same event
+      'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''),
+      time ? 'DTSTART;TZID=America/Toronto:' + day + 'T' + time : 'DTSTART;VALUE=DATE:' + day,
+      time ? 'DTEND;TZID=America/Toronto:' + next + 'T000000' : 'DTEND;VALUE=DATE:' + next,
+      'SUMMARY:' + calendarText(partyName || 'Party'),
+      'LOCATION:' + calendarText(details.address),
+      'DESCRIPTION:' + calendarText(about),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + calendarText(partyName || 'Party'), 'TRIGGER:-PT3H', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR',
+    ]).map(foldLine).join('');
+  }
+
+  $('calendar-add').addEventListener('click', function () {
+    $('calendar-error').textContent = '';
+    try {
+      var file = calendarFile();
+      var link = make('a');
+      // Browsers inside iPhone apps don't save blob links, but do take data links (WebKit bug 216918).
+      var iPhone = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      link.href = iPhone ? 'data:text/calendar;charset=utf-8,' + encodeURIComponent(file)
+        : URL.createObjectURL(new Blob([file], { type: 'text/calendar;charset=utf-8' }));
+      link.download = 'party.ics';
+      link.hidden = true;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      if (!iPhone) setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
+    } catch (err) { // a browser that blocks it without an error can't be noticed
+      console.error('Calendar file', err);
+      $('calendar-error').textContent = 'Your browser blocked the calendar file. A screenshot works too.';
+    }
+  });
 
   // ---- Directions ----
 
