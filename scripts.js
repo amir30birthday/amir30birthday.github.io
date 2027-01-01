@@ -137,6 +137,7 @@
     fillPromise();
     showDone();
     $('calendar-add').hidden = guest !== 'yes' || !details || !partyDay;
+    if ($('calendar-add').hidden) foldCalendar(false);
     $('way-copy').hidden = guest !== 'yes' || !wayLink;
     $('take-along').hidden = $('calendar-add').hidden && $('way-copy').hidden;
     if (page === 'details') loadDirections();
@@ -418,7 +419,29 @@
     ]).map(foldLine).join('');
   }
 
+  /** The same event, filled in on Google's own page. Google gets it only when the guest taps the link. */
+  function googleLink() {
+    var day = partyDay.replace(/-/g, '');
+    var next = new Date(Date.parse(partyDay) + 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+    var time = clockTime(details.time);
+    return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+      action: 'TEMPLATE', text: partyName || 'Party', ctz: 'America/Toronto',
+      dates: time ? day + 'T' + time + '/' + next + 'T000000' : day + '/' + next,
+      location: details.address,
+      details: [time ? '' : details.time, details.timeNote, wayLink || PAGE].filter(Boolean).join('\n'),
+    });
+  }
+
+  function foldCalendar(open) {
+    $('calendar-choices').hidden = !open;
+    $('calendar-add').setAttribute('aria-expanded', String(open));
+    if (open) $('calendar-google').href = googleLink(); else $('calendar-google').removeAttribute('href');
+  }
   $('calendar-add').addEventListener('click', function () {
+    if (guest === 'yes' && details && partyDay) foldCalendar($('calendar-choices').hidden);
+  });
+
+  $('calendar-file').addEventListener('click', function () {
     $('calendar-error').textContent = '';
     try {
       var file = calendarFile();

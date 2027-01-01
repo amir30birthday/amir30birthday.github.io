@@ -209,7 +209,11 @@
       </div>
       </dl>
       <div class="take-along" id="take-along" hidden>
-        <button type="button" class="btn btn-small btn-outline" id="calendar-add">Add to calendar</button>
+        <button type="button" class="btn btn-small btn-outline" id="calendar-add" aria-expanded="false" aria-controls="calendar-choices">Add to calendar</button>
+        <div class="calendar-choices" id="calendar-choices" hidden>
+          <a class="btn btn-small btn-outline" id="calendar-google" target="_blank" rel="noopener noreferrer">Google Calendar</a>
+          <button type="button" class="btn btn-small btn-outline" id="calendar-file">Apple or Outlook</button>
+        </div>
         <button type="button" class="btn btn-small btn-outline" id="way-copy">Copy the directions link</button>
         <p class="form-error" id="calendar-error" role="alert"></p>
         <p class="way-link" id="way-link" hidden></p>
