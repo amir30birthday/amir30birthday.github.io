@@ -692,15 +692,11 @@
 
   // ---- Gift and promise: one form, one button ----
 
-  // Gifts sent but not confirmed yet: { 'bike:4000': request id }, by gift and cents. Kept across reloads and shared by all
-  // tabs, so sending the same one again reuses the id and cannot count twice. There is more than one after a changed amount.
+  // The gift sent last but not confirmed yet: { 'bike:4000': request id }, by gift and cents. Kept across reloads and shared
+  // by all tabs, so sending the same one again reuses the id and cannot count twice. Going back to one sent before that gets
+  // a new id: under its old one the script would take it for a late copy, and the Sheet would keep the other gift.
   function pendingGifts() {
     try { return JSON.parse(store.get('gifts')) || {}; } catch (e) { return {}; }
-  }
-  function setPending(key, id) {
-    var all = pendingGifts();
-    if (id) all[key] = id; else delete all[key];
-    store.set('gifts', JSON.stringify(all));
   }
 
   /** "$1,250.50" becomes "1250.50". */
@@ -870,17 +866,37 @@
     if (!sendingGift && !sendingPromise) showDraft(); // otherwise once that is done
   });
 
-  // The promise box opens from its tag. With a promise in it, it is always open: what Finish sends is never out of sight.
+  // The promise box opens from its tag, or from "Change my promise" once there is a saved one. Folding it keeps what was typed,
+  // and a line says what Finish will send. Leaving the page folds it, unless the promise isn't confirmed.
   var boxOpen = false;
   function showBox() {
-    if ($('promise-input').value.trim() || promiseFilled) boxOpen = true;
-    $('promise-box').hidden = !boxOpen;
+    if (shown !== 'gift' && !sendingPromise && !unsent.promise) boxOpen = false;
+    var typed = $('promise-input').value.trim();
+    var waiting = !boxOpen && typed && typed !== promiseFilled;
+    $('special').parentNode.hidden = !!promiseFilled;
     $('special').setAttribute('aria-expanded', boxOpen);
+    $('promise-saved').hidden = !promiseFilled || boxOpen;
+    $('promise-text').textContent = promiseFilled;
+    $('promise-waiting').hidden = !waiting;
+    $('promise-waiting').textContent = waiting ? 'Finish will send: \u201c' + typed + '\u201d' : '';
+    $('promise-box').hidden = !boxOpen;
+    $('promise-cancel').hidden = !promiseFilled || sendingPromise || sendingGift;
   }
-  $('special').addEventListener('click', function () {
+  function toggleBox() {
     boxOpen = !boxOpen;
     showBox();
     if (boxOpen) $('promise-input').focus();
+  }
+  $('special').addEventListener('click', toggleBox);
+  $('promise-change').addEventListener('click', toggleBox);
+  $('promise-cancel').addEventListener('click', function () {
+    var unsure = unsent.promise;
+    unsent.promise = boxOpen = false;
+    $('promise-input').value = promiseFilled;
+    saveDraft();
+    render();
+    $('promise-in').focus();
+    if (unsure) loadDetails('', true); // the change may be in the Sheet after all: show what it says
   });
 
   /** The saved promise goes in the box, unless the guest has typed something else. */
@@ -897,20 +913,26 @@
   /** Resolves once the Sheet confirmed the gift. */
   function sendGift(gift, amount) {
     var key = giftKey(gift, amount);
-    var fresh = !pendingGifts()[key];
+    var before = change || pendingGifts();
     var id = pendingGifts()[key] || formId;
     var changing = !!change;
+    var sent = {};
+    sent[key] = id;
     var confirmed = function () {
       store.set('given', JSON.stringify([{ id: id, gift: gift, cents: Math.round(Number(amount) * 100) }]));
       change = null;
       showDraft();
     };
-    if (!changing) setPending(key, id);
+    if (changing) change = sent; else store.set('gifts', JSON.stringify(sent));
     return call({ action: 'gift', token: store.get('token'), gift: gift, amount: amount, requestId: id }).then(confirmed, function (err) {
-      if (changing) throw err;
+      // Refused, so this one wasn't saved: what was unconfirmed before it, if anything, still is.
+      var unsure = err.code && err.code !== 'server' ? before : sent;
+      if (changing) {
+        if (change) change = unsure;
+        throw err;
+      }
       if (hasGiven()) return showDraft(); // another tab heard that the gift is in
-      // Refused the first time it was sent, so it can't have been saved: nothing is left to confirm.
-      setPending(key, fresh && err.code && err.code !== 'server' ? null : id);
+      store.set('gifts', JSON.stringify(unsure));
       throw err;
     });
   }
@@ -939,6 +961,7 @@
     if ($('promise-input').value === promiseFilled) $('promise-input').value = text;
     promiseFilled = text;
     promisesSaved++;
+    boxOpen = false;
   }
 
   $('gift-form').addEventListener('submit', function (e) {
@@ -1008,6 +1031,7 @@
       return;
     }
     if (!giftError && !promiseError) {
+      boxOpen = false;
       showDraft(); // also puts back an emptied promise: a saved one can be changed, not removed
       render();
       if (changing) backToGiven();
@@ -1021,7 +1045,10 @@
         : (gift ? 'Your gift is in. ' : '') + "Your promise isn't confirmed yet. Press Finish to send it again.")
       + ' ' + (giftError || promiseError).message;
     if (giftError) notConfirmed('gift');
-    if (promiseError) notConfirmed('promise');
+    if (promiseError) {
+      boxOpen = true;
+      notConfirmed('promise');
+    }
     if (shown === 'gift') $('finish-error').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
   }
 

@@ -235,7 +235,7 @@
     <div id="gift-given" hidden>
       <p class="gift-message" id="gift-in" tabindex="-1">Your gift is in. Thank you!</p>
       <p class="gift-lines" id="gift-lines"></p>
-      <button type="button" class="link-btn" id="gift-change">Change my gift</button>
+      <button type="button" class="link-btn change-link" id="gift-change">Change my gift</button>
     </div>
 
     <!-- One form, one button: Finish sends the gift and the promise. -->
@@ -267,14 +267,22 @@
       <p class="gift-keepsake" id="gift-keepsake"></p>
 
       <section class="promise" aria-labelledby="promise-title">
-        <h3 id="promise-title"><button type="button" class="special" id="special" aria-expanded="false" aria-controls="promise-box">
+        <h3 id="promise-title" class="special-tag"><button type="button" class="special" id="special" aria-expanded="false" aria-controls="promise-box">
           <svg class="special-plane" aria-hidden="true"><use href="#plane"/></svg>Make it more special
           <svg class="special-stars" viewBox="0 0 40 40" aria-hidden="true"><path d="M16 6q2 11 13 13-11 2-13 13Q14 21 3 19 14 17 16 6z"/><path d="M32 3q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7z"/></svg>
         </button></h3>
+        <p class="promise-waiting" id="promise-waiting" hidden></p>
+        <!-- A saved promise takes the place of the tag and the box, like the gift does. -->
+        <div id="promise-saved" hidden>
+          <p class="gift-message" id="promise-in" tabindex="-1">Your promise is in. Thank you!</p>
+          <p class="gift-lines" id="promise-text"></p>
+          <button type="button" class="link-btn change-link" id="promise-change">Change my promise</button>
+        </div>
         <div class="promise-box" id="promise-box" hidden>
         <label for="promise-input">Promise me one experience this year. Something personal that you'd like to share with me.</label>
         <textarea id="promise-input" rows="3" maxlength="300" placeholder="I'll cook you my family's traditional dish" aria-describedby="promise-hint"></textarea>
         <p class="small" id="promise-hint">Or: I'll show you my favourite cozy spot. Only I can see this.</p>
+          <button type="button" class="link-btn change-link" id="promise-cancel" hidden>Never mind</button>
         </div>
       </section>
 
