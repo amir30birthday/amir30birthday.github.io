@@ -40,6 +40,9 @@
       .finally(function () { clearTimeout(timer); });
   }
 
+  /** Tells visit.js, which does the rest by itself. */
+  function changedRsvpOrGift() { if (window.partyVisit) window.partyVisit(); }
+
   function newId() {
     var bytes = crypto.getRandomValues(new Uint8Array(16));
     return Array.from(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
@@ -794,6 +797,7 @@
       }).then(function (data) {
         sendingRsvp = false; // before the page is drawn again
         store.set('token', data.token);
+        changedRsvpOrGift();
         if (data.rsvp.response === 'no') {
           editing = false;
           setGuest('no', data.rsvp);
@@ -1083,6 +1087,7 @@
     sent[key] = id;
     var confirmed = function () {
       store.set('given', JSON.stringify([{ id: id, gift: gift, cents: Math.round(Number(amount) * 100) }]));
+      changedRsvpOrGift();
       change = null;
       showDraft();
     };
