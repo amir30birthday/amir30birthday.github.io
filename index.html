@@ -18,7 +18,7 @@
   <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=51">
 </head>
 <body id="top">
 
@@ -36,7 +36,7 @@
   </symbol>
 </svg>
 
-<!-- One page shows at a time, chosen by the address: #rsvp, #details, #gift, or none for the invitation (scripts.js). -->
+<!-- One page shows at a time, chosen by the address: #rsvp, #details, #gift, or none for the invitation (page.js). -->
 <header class="navigation">
   <nav aria-label="Pages">
     <a href="#invitation" data-nav="invitation">Invitation</a>
@@ -232,7 +232,7 @@
       <p>The directions didn't load.</p>
       <button type="button" class="btn btn-small btn-outline" id="directions-retry">Try again</button>
     </div>
-    <!-- Filled by scripts.js from the private script, only after a yes. Nothing about the place belongs in this file. -->
+    <!-- Filled by page.js from the private script, only after a yes. Nothing about the place belongs in this file. -->
     <section class="directions" id="directions" aria-labelledby="directions-title" hidden>
       <h3 id="directions-title">Getting there</h3>
       <div id="directions-body"></div>
@@ -242,7 +242,7 @@
   <section class="page container gift" id="page-gift" aria-labelledby="gift-title" hidden>
     <h2 id="gift-title" class="visually-hidden" tabindex="-1">The gifts</h2>
     <p class="gift-message" id="gift-message"></p>
-    <!-- One gift per guest: once it is confirmed, this takes the place of the cards and the amount. -->
+    <!-- One gift per guest: once it is confirmed, this takes the place of the cards and the email. -->
     <div id="gift-given" hidden>
       <p class="gift-message" id="gift-in" tabindex="-1">Your gift is in. Thank you!</p>
       <p class="gift-lines" id="gift-lines"></p>
@@ -259,20 +259,15 @@
       </fieldset>
 
       <div class="gift-entry" id="gift-entry">
-        <p>1. Send an Interac <span class="nowrap">e-Transfer</span> to:</p>
+        <p>You can contribute however you like: cash, gift card, <span class="nowrap">e-Transfer</span>, whatever is easiest for you. If you'd like to <span class="nowrap">e-Transfer</span>, here's my email:</p>
         <div class="copy-row">
           <strong id="etransfer"></strong>
           <button type="button" class="btn btn-small btn-outline" id="copy" hidden>Copy</button>
         </div>
-        <label for="amount">2. Tell me how much you sent<span id="picked"></span>:</label>
-        <div class="amount-row">
-          <div class="amount">
-            <span aria-hidden="true">$</span>
-            <input id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0">
-          </div>
-        </div>
+        <label for="sent-from">And let me know the email you sent it from, so I know it's you:</label>
+        <input class="sent-from" id="sent-from" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false">
         <p class="form-error" id="gift-error" role="alert"></p>
-        <p class="small">Only I can see who gave what, and how much.</p>
+        <p class="small">Only I can see who gave what.</p>
       </div>
 
       <p class="gift-keepsake" id="gift-keepsake"></p>
@@ -354,7 +349,8 @@
 </dialog>
 
 <script src="config.js"></script>
-<script src="scripts.js"></script>
+<!-- The number goes up when this file and the other change together, so a browser never mixes an old one with a new one. -->
+<script src="page.js"></script>
 <script src="visit.js" data-page="invitation"></script>
 </body>
 </html>
