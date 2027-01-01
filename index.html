@@ -185,11 +185,6 @@
   <section class="page container narrow" id="page-details" aria-labelledby="details-title" hidden>
     <h2 id="details-title" tabindex="-1">You're on the list</h2>
     <p class="lead" id="details-lead"></p>
-    <div class="next-step" id="next-step">
-      <p id="progress"></p>
-      <div class="steps" aria-hidden="true"><span></span><span></span></div>
-      <a class="btn btn-accent btn-wide" id="to-gift" href="#gift">Continue to the gift</a>
-    </div>
     <div class="pass">
       <p class="pass-head"><svg aria-hidden="true"><use href="#plane"/></svg>Boarding pass</p>
       <svg class="stamp" id="stamp" viewBox="0 0 148 92" aria-hidden="true">
@@ -223,6 +218,10 @@
         <p>Wear what you love wearing on your holidays.</p>
       </div>
       <div class="barcode" aria-hidden="true"></div>
+    </div>
+    <div class="next-step" id="next-step">
+      <p id="progress"></p>
+      <a class="btn btn-accent btn-wide" id="to-gift" href="#gift">Take a look</a>
     </div>
     <a class="link-btn" id="change-rsvp" href="#rsvp">Change my RSVP</a>
 
@@ -291,7 +290,7 @@
         <div class="promise-box" id="promise-box" hidden>
         <label for="promise-input">Promise me one experience this year. Something personal that you'd like to share with me.</label>
         <textarea id="promise-input" rows="3" maxlength="300" placeholder="I'll cook you my family's traditional dish" aria-describedby="promise-hint"></textarea>
-        <p class="small" id="promise-hint">Or: I'll show you my favourite cozy spot. Only I can see this.</p>
+        <p class="small" id="promise-hint">Or: I'll show you my favourite cozy spot.</p>
           <button type="button" class="link-btn change-link" id="promise-cancel" hidden>Never mind</button>
         </div>
       </section>

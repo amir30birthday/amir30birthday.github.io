@@ -323,11 +323,8 @@ input:focus-visible + .gift-ring { outline: 3px solid #fff; outline-offset: 2px;
 .finish { max-width: 520px; margin: 20px auto 0; }
 
 /* Details: where the guest is, and what comes next */
-.next-step { padding: 14px 18px 18px; border-radius: 16px; background: #fff3c9; }
-.next-step p { font-weight: 700; }
-.steps { display: flex; gap: 6px; margin: 8px 0 14px; }
-.steps span { flex: 1; height: 8px; border: 2px solid var(--sea); border-radius: 99px; }
-.steps span:first-child, .complete .steps span { background: var(--sea); }
+.next-step { margin-top: 20px; text-align: center; padding: 14px 18px 18px; border-radius: 16px; background: #fff3c9; }
+.next-step p { margin-bottom: 10px; font-size: 1.125rem; font-weight: 700; }
 #nav-todo { display: inline-block; width: 10px; height: 10px; margin-left: 5px; border: 2px solid #fff; border-radius: 50%; background: var(--coral); vertical-align: 7px; }
 .vibe { padding: 16px 22px 18px; }
 .vibe h3 { font-size: 1.1875rem; line-height: 1.3; }

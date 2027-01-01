@@ -399,12 +399,17 @@
     return out + '\r\n';
   }
 
+  /** What the event says: the way there in short, and the link with every step and photo. */
+  function calendarAbout(time) {
+    var short = directions.data && directions.data.summary;
+    return [time ? '' : details.time, details.timeNote, short, (wayLink ? 'Photos and every step: ' : '') + (wayLink || PAGE)].filter(Boolean).join('\n\n');
+  }
+
   /** The party as a calendar file, made on this device from the details on the page. */
   function calendarFile() {
     var day = partyDay.replace(/-/g, '');
     var next = new Date(Date.parse(partyDay) + 864e5).toISOString().slice(0, 10).replace(/-/g, '');
     var time = clockTime(details.time);
-    var about = [time ? '' : details.time, details.timeNote, wayLink || PAGE].filter(Boolean).join('\n');
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Party page//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'].concat(time ? TORONTO : [], [
       'BEGIN:VEVENT',
       'UID:party-' + location.host.replace(/[^\w.-]/g, '-'), // always the same, so a second tap is the same event
@@ -413,7 +418,7 @@
       time ? 'DTEND;TZID=America/Toronto:' + next + 'T000000' : 'DTEND;VALUE=DATE:' + next,
       'SUMMARY:' + calendarText(partyName || 'Party'),
       'LOCATION:' + calendarText(details.address),
-      'DESCRIPTION:' + calendarText(about),
+      'DESCRIPTION:' + calendarText(calendarAbout(time)),
       'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + calendarText(partyName || 'Party'), 'TRIGGER:-PT3H', 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR',
     ]).map(foldLine).join('');
@@ -428,7 +433,7 @@
       action: 'TEMPLATE', text: partyName || 'Party', ctz: 'America/Toronto',
       dates: time ? day + 'T' + time + '/' + next + 'T000000' : day + '/' + next,
       location: details.address,
-      details: [time ? '' : details.time, details.timeNote, wayLink || PAGE].filter(Boolean).join('\n'),
+      details: calendarAbout(time),
     });
   }
 
@@ -441,13 +446,18 @@
     if (guest === 'yes' && details && partyDay) foldCalendar($('calendar-choices').hidden);
   });
 
+  // Made again on the way out: the directions may have arrived after the choices opened.
+  $('calendar-google').addEventListener('click', function () { this.href = googleLink(); });
+
+  // An iPhone hands the file to Apple's calendar, never to the Outlook app.
+  var iPhone = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  $('calendar-file').textContent = iPhone ? 'Apple Calendar' : /Android/.test(navigator.userAgent) ? 'Another calendar' : 'Apple or Outlook';
   $('calendar-file').addEventListener('click', function () {
     $('calendar-error').textContent = '';
     try {
       var file = calendarFile();
       var link = make('a');
       // Browsers inside iPhone apps don't save blob links, but do take data links (WebKit bug 216918).
-      var iPhone = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
       link.href = iPhone ? 'data:text/calendar;charset=utf-8,' + encodeURIComponent(file)
         : URL.createObjectURL(new Blob([file], { type: 'text/calendar;charset=utf-8' }));
       link.download = 'party.ics';
@@ -864,18 +874,17 @@
 
   function showProgress() {
     var done = hasGiven();
-    $('progress').textContent = done ? 'Both steps done.' : 'Step 1 of 2 done. Next: your gift.';
+    $('progress').textContent = guest !== 'yes' ? '' : done ? "You're all set!" : 'Next stop: my wish list';
     $('nav-todo').hidden = guest !== 'yes' || done || unlocking;
 
     var yes = guest === 'yes';
     var cta = $('hero-cta');
     cta.classList.toggle('waiting', guest === 'loading');
-    cta.textContent = yes ? (done ? 'See the details' : 'Continue to the gift') : guest === 'none' ? 'RSVP' : 'See my RSVP';
+    cta.textContent = yes ? (done ? 'See the details' : 'Next stop: my wish list') : guest === 'none' ? 'RSVP' : 'See my RSVP';
     cta.hash = yes ? (done ? 'details' : 'gift') : guest === 'none' || guest === 'no' ? 'rsvp' : 'details';
     $('hero-details').hidden = !yes || done;
     $('welcome').hidden = !yes;
     $('welcome').textContent = yes ? 'Welcome back, ' + saved.firstName + '!' + (sendingRsvp || unsent.rsvp ? '' : ' Your RSVP is saved.') : '';
-    $('next-step').classList.toggle('complete', done);
     $('to-gift').hidden = done;
     if (done) $('stamp').removeAttribute('hidden'); else $('stamp').setAttribute('hidden', '');
     ['gift-message', 'gift-cards', 'gift-entry', 'gift-keepsake'].forEach(function (id) { $(id).hidden = done && !change; });
@@ -1233,7 +1242,7 @@
     var unsure = sendingGift ? [] : Object.keys(pendingGifts());
     var complete = given && !loose.length;
     var toCome = !given && !unsure.length && !sendingGift;
-    if (toCome && rsvpOpen) loose.push('Your gift is still to come.');
+    if (toCome && rsvpOpen) loose.push('My wish list is the next stop.');
     loose.forEach(function (text) { list.appendChild(make('li', '', text)); });
     unsure.forEach(function (key) {
       var parts = key.split(':');
@@ -1243,13 +1252,13 @@
     list.hidden = !list.children.length;
     $('done-back').hidden = complete;
     $('done-back').hash = rsvpOpen ? 'rsvp' : 'gift';
-    $('done-back').textContent = rsvpOpen ? 'Back to my RSVP' : 'Back to the gifts';
+    $('done-back').textContent = rsvpOpen ? 'Back to my RSVP' : toCome && !loose.length ? 'Take a look' : 'Back to the gifts';
     $('done-end').hidden = !complete;
-    $('done-title').textContent = complete ? "You're all set!" : 'Almost done';
+    $('done-title').textContent = complete ? "You're all set!" : toCome && !loose.length ? 'One more stop' : 'Almost done';
     $('done-lead').textContent = complete ? 'See you there, ' + saved.firstName + '! Everything listed here is saved.'
       : rsvpOpen ? 'This is still open:'
         : (given ? 'Your RSVP and your gift are saved. ' : 'Your RSVP is saved. ')
-          + (toCome ? 'Your gift is still to come.' : 'This is still open:');
+          + (toCome && !loose.length ? 'My wish list is next.' : 'This is still open:');
     if (!complete) return;
     var add = function (label, lines) {
       if (!lines.length) return;
