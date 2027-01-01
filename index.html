@@ -267,10 +267,15 @@
       <p class="gift-keepsake" id="gift-keepsake"></p>
 
       <section class="promise" aria-labelledby="promise-title">
-        <h3 id="promise-title">Make it more special</h3>
+        <h3 id="promise-title"><button type="button" class="special" id="special" aria-expanded="false" aria-controls="promise-box">
+          <svg class="special-plane" aria-hidden="true"><use href="#plane"/></svg>Make it more special
+          <svg class="special-stars" viewBox="0 0 40 40" aria-hidden="true"><path d="M16 6q2 11 13 13-11 2-13 13Q14 21 3 19 14 17 16 6z"/><path d="M32 3q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7z"/></svg>
+        </button></h3>
+        <div class="promise-box" id="promise-box" hidden>
         <label for="promise-input">Promise me one experience this year. Something personal that you'd like to share with me.</label>
         <textarea id="promise-input" rows="3" maxlength="300" placeholder="I'll cook you my family's traditional dish" aria-describedby="promise-hint"></textarea>
         <p class="small" id="promise-hint">Or: I'll show you my favourite cozy spot. Only I can see this.</p>
+        </div>
       </section>
 
       <div class="finish">

@@ -870,6 +870,19 @@
     if (!sendingGift && !sendingPromise) showDraft(); // otherwise once that is done
   });
 
+  // The promise box opens from its tag. With a promise in it, it is always open: what Finish sends is never out of sight.
+  var boxOpen = false;
+  function showBox() {
+    if ($('promise-input').value.trim() || promiseFilled) boxOpen = true;
+    $('promise-box').hidden = !boxOpen;
+    $('special').setAttribute('aria-expanded', boxOpen);
+  }
+  $('special').addEventListener('click', function () {
+    boxOpen = !boxOpen;
+    showBox();
+    if (boxOpen) $('promise-input').focus();
+  });
+
   /** The saved promise goes in the box, unless the guest has typed something else. */
   var promiseFilled = '';
   function fillPromise() {
@@ -878,6 +891,7 @@
     var untouched = input.value === promiseFilled;
     promiseFilled = saved.promise || '';
     if (untouched) input.value = promiseFilled;
+    showBox();
   }
 
   /** Resolves once the Sheet confirmed the gift. */
