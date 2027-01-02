@@ -3,8 +3,10 @@
 (function () {
   'use strict';
 
-  var KEY = 'party.visit'; // { id, at, about }: this browser's random id, and the last visit that was sent
+  var KEY = 'party.visit'; // { id, at, about, asked, ip }: this browser's random id, the last visit that was sent, and its address on the internet
   var ONE_VISIT = 10 * 60 * 1000; // the script uses the same
+  // Says from which address it was asked, which a script at Google can't see. It gets no more than any site that is opened.
+  var IP_SERVICE = 'https://api.ipify.org?format=json';
   var directions = document.currentScript.dataset.page === 'directions';
   var sending = false;
   var again = false;
@@ -84,6 +86,31 @@
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
   }
 
+  function recent(time) {
+    var since = Date.now() - time;
+    return since >= 0 && since < ONE_VISIT;
+  }
+  /** Asked once per visit, also with a second tab, a reload or a retry. The visit never waits for it: without an answer in time it goes without. */
+  function ask() {
+    try {
+      var mine = visitor();
+      if (!mine || recent(mine.asked) || (mine.asked && recent(mine.at))) return;
+      keep(Object.assign({}, mine, { asked: Date.now(), ip: '' }));
+      var stop = new AbortController();
+      var timer = setTimeout(function () { stop.abort(); }, 5000);
+      fetch(IP_SERVICE, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: stop.signal }).then(function (res) {
+        return res.json();
+      }).then(function (answer) {
+        var now = visitor();
+        if (now && now.id === mine.id && typeof answer.ip === 'string' && /^[0-9a-f.:]{2,45}$/i.test(answer.ip)) keep(Object.assign({}, now, { ip: answer.ip }));
+      }).catch(function () { /* not worth a word */ }).then(function () { clearTimeout(timer); });
+    } catch (e) { /* a blocker may throw at once */ }
+  }
+  function address() {
+    var mine = visitor();
+    return mine && (recent(mine.asked) || recent(mine.at)) ? mine.ip || '' : '';
+  }
+
   function send(changed) {
     if (sending) {
       again = again || changed;
@@ -95,8 +122,7 @@
     var key = directions && /^#[0-9a-f]{64}$/.test(location.hash) ? location.hash.slice(1) : '';
     // What a visit can add: the other page, another guest's directions link, or a name. Only the start of a key is kept.
     var about = [directions ? 'directions' : 'invitation', key.slice(0, 8), token ? 'guest' : ''].join(' ');
-    var since = Date.now() - mine.at;
-    if (!changed && since >= 0 && since < ONE_VISIT && mine.about.split('|').indexOf(about) !== -1) return;
+    if (!changed && recent(mine.at) && mine.about.split('|').indexOf(about) !== -1) return;
 
     clearTimeout(retry);
     sending = true;
@@ -107,7 +133,7 @@
       body: JSON.stringify({
         action: 'visit', id: mine.id, page: directions ? 'directions' : 'invitation', key: key, token: token,
         device: deviceText(parts), screen: screenSize(navigator.userAgent),
-        browser: browser(navigator.userAgent), language: navigator.language || '', zone: zone(), from: cameFrom(),
+        browser: browser(navigator.userAgent), language: navigator.language || '', zone: zone(), from: cameFrom(), ip: address(),
       }),
     }); }).then(function (res) { return res.json(); }).then(function (answer) {
       // Only busy has no code: an older script says no with one, and that is an answer too.
@@ -116,15 +142,14 @@
       if (!now || now.id !== mine.id) return;
       if (busy) {
         // Nothing was written, so sending it again can't count twice. Forgotten here, so that a reload sends it too.
-        keep({ id: now.id, at: now.at, about: now.about.split('|').filter(function (one) { return one !== about; }).join('|') });
+        keep(Object.assign({}, now, { about: now.about.split('|').filter(function (one) { return one !== about; }).join('|') }));
         if (tries < 4) retry = later(3000 * Math.pow(2, tries++) * (1 + Math.random()), changed); // 3 to 6 seconds, then 6 to 12, and so on
         else tries = 0;
         return;
       }
       tries = 0;
-      var fresh = Date.now() - now.at;
-      var same = fresh >= 0 && fresh < ONE_VISIT;
-      keep({ id: now.id, at: same ? now.at : Date.now(), about: same ? now.about + '|' + about : about });
+      var same = recent(now.at);
+      keep(Object.assign({}, now, { at: same ? now.at : Date.now(), about: same ? now.about + '|' + about : about }));
     }).catch(function () { /* not worth a word */ }).then(function () {
       clearTimeout(timer);
       sending = false;
@@ -138,9 +163,9 @@
   }
 
   /** After an RSVP or a gift, so the host's list shows it. */
-  window.partyVisit = function () { later(300, true); };
+  window.partyVisit = function () { ask(); later(300, true); };
   // Spread out a little, because a link in a group chat is opened by many people at once.
-  function start() { later(1000 + Math.random() * 2000, false); }
+  function start() { ask(); later(1000 + Math.random() * 2000, false); }
   if (document.readyState === 'complete') start(); else addEventListener('load', start);
   if (directions) addEventListener('hashchange', start);
   // Back to a tab that was left open: phones show it again without loading it.
